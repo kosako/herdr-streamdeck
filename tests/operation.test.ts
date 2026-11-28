@@ -16,6 +16,7 @@ function snapshotOutput(focused: { workspace?: string | null; tab?: string | nul
 			focused_workspace_id: focused.workspace === undefined ? "w1" : focused.workspace,
 			focused_tab_id: focused.tab === undefined ? "w1:t1" : focused.tab,
 			focused_pane_id: focused.pane === undefined ? "w1:p2" : focused.pane,
+			tabs: [{ tab_id: "w1:t1", workspace_id: "w1" }],
 			panes: [
 				{ pane_id: "w1:p1", tab_id: "w1:t1", workspace_id: "w1" },
 				{ pane_id: "w1:p2", tab_id: "w1:t1", workspace_id: "w1" },
@@ -51,11 +52,15 @@ describe("OperationRunner", () => {
 		const { run, calls } = scriptedRunner([snapshotOutput({})]);
 		const { runner, targets } = runnerWith(run);
 		const seen: FocusedPane[] = [];
-		const outcome = await runner.run(loadSettings, async (_client, pane) => {
+		const tabs: string[][] = [];
+		const outcome = await runner.run(loadSettings, async (_client, pane, snapshot) => {
 			seen.push(pane);
+			tabs.push(snapshot.tabs.map((tab) => tab.tabId));
 		});
 		assert.deepEqual(outcome, { ok: true });
 		assert.deepEqual(seen, [{ workspaceId: "w1", tabId: "w1:t1", paneId: "w1:p2" }]);
+		// The operation gets the same snapshot that the focused pane came from.
+		assert.deepEqual(tabs, [["w1:t1"]]);
 		assert.deepEqual(targets, [settings]);
 		assert.deepEqual(calls, [{ args: ["api", "snapshot"], socket: "/tmp/sd-test/herdr.sock" }]);
 	});

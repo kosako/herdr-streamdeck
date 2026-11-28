@@ -1,9 +1,12 @@
 import { HerdrClient, HerdrError, type HerdrTarget } from "./herdr/client.ts";
-import { resolveFocusedPane, type FocusedPane } from "./herdr/snapshot.ts";
+import { resolveFocusedPane, type FocusedPane, type Snapshot } from "./herdr/snapshot.ts";
 import { resolveTarget } from "./settings.ts";
 
-/** Something to do to the pane that has focus in herdr. */
-export type PaneOperation = (client: HerdrClient, pane: FocusedPane) => Promise<void>;
+/**
+ * Something to do to the pane that has focus in herdr.
+ * `snapshot` is the one that `pane` was resolved from, so an operation never reads a second one.
+ */
+export type PaneOperation = (client: HerdrClient, pane: FocusedPane, snapshot: Snapshot) => Promise<void>;
 
 export type OperationOutcome =
 	| { readonly ok: true }
@@ -66,11 +69,12 @@ export class OperationRunner {
 		}
 		const client = this.#createClient(resolved.target);
 		try {
-			const focus = resolveFocusedPane(await client.snapshot());
+			const snapshot = await client.snapshot();
+			const focus = resolveFocusedPane(snapshot);
 			if (!focus.ok) {
 				return { ok: false, reason: focus.reason, detail: "the focused pane is unknown", outcomeUnknown: false };
 			}
-			await operation(client, focus.pane);
+			await operation(client, focus.pane, snapshot);
 			return { ok: true };
 		} catch (error) {
 			if (error instanceof HerdrError) {

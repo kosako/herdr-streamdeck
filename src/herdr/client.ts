@@ -99,6 +99,15 @@ export class HerdrClient {
 		return result.tab.tab_id;
 	}
 
+	/** Focuses `tabId`, which also focuses its workspace. */
+	async focusTab(tabId: string): Promise<void> {
+		const result = await this.#invoke(["tab", "focus", tabId], { mutating: true });
+		// Schema: { type: "tab_info", tab: TabInfo }
+		if (!isRecord(result) || result.type !== "tab_info" || !isRecord(result.tab) || result.tab.tab_id !== tabId) {
+			throw new HerdrError("invalid-response", "unexpected tab focus result shape", { outcomeUnknown: true });
+		}
+	}
+
 	/** Toggles zoom of `paneId`. Returns whether the pane is zoomed afterwards. */
 	async toggleZoom(paneId: string): Promise<boolean> {
 		const result = await this.#invoke(["pane", "zoom", paneId, "--toggle"], { mutating: true });

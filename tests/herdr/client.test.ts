@@ -27,6 +27,7 @@ const snapshotResult = {
 		focused_workspace_id: "w1",
 		focused_tab_id: "w1:t1",
 		focused_pane_id: "w1:p1",
+		tabs: [{ tab_id: "w1:t1", workspace_id: "w1" }],
 		panes: [{ pane_id: "w1:p1", tab_id: "w1:t1", workspace_id: "w1" }],
 	},
 };
@@ -97,6 +98,26 @@ describe("HerdrClient", () => {
 		const tabId = await new HerdrClient(target, run).createTab("w1");
 		assert.equal(tabId, "w1:t3");
 		assert.deepEqual(calls[0]?.args, ["tab", "create", "--workspace", "w1", "--focus"]);
+	});
+
+	// herdr 0.9.5 answers `tab focus` with { type: "tab_info", tab: TabInfo } for the focused tab.
+	const tabInfo = (tabId: string) => ({
+		type: "tab_info",
+		tab: { tab_id: tabId, workspace_id: "w1", number: 2, label: "2", focused: true, pane_count: 1, agent_status: "unknown" },
+	});
+
+	it("focuses the named tab", async () => {
+		const { run, calls } = fakeRunner(ok(tabInfo("w1:t2")));
+		await new HerdrClient(target, run).focusTab("w1:t2");
+		assert.deepEqual(calls[0]?.args, ["tab", "focus", "w1:t2"]);
+	});
+
+	it("treats a tab focus result for another tab as an unknown outcome", async () => {
+		const { run } = fakeRunner(ok(tabInfo("w1:t3")));
+		await rejectsWith(new HerdrClient(target, run).focusTab("w1:t2"), {
+			kind: "invalid-response",
+			outcomeUnknown: true,
+		});
 	});
 
 	it("toggles zoom of the named pane and returns the new state", async () => {

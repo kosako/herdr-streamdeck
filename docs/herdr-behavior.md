@@ -34,7 +34,8 @@ plugin が同じ計算をすれば、herdr のキー操作と同じ動きにな�
 
 ### CLI でできること (実機の help と schema で確かめた)
 
-- タブは `herdr tab focus <tab_id>` で ID を指定してフォーカスできます。
+- タブは `herdr tab focus <tab_id>` で ID を指定してフォーカスできます。結果は `type: tab_info` で、`tab` にフォーカスしたタブの
+  `TabInfo` (`focused: true`) が入ります (実機)。無い ID は `tab_not_found` で失敗します (実機)。
 - ペインを ID で指定してフォーカスする CLI の command はありません。`herdr pane focus` は方向 (`--direction left|right|up|down`)
   の指定が必須で、`--pane` は移動の起点です。
 - socket の API には、ID で指定する `pane.focus` (params は `pane_id`) が schema にあります。TUI の client のペインの巡回もこれを
