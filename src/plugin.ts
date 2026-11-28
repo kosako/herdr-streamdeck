@@ -1,6 +1,8 @@
 import streamDeck from "@elgato/streamdeck";
 
+import { SplitDown } from "./actions/split-down.ts";
 import { SplitRight } from "./actions/split-right.ts";
+import { TabCreate } from "./actions/tab-create.ts";
 import { ZoomToggle } from "./actions/zoom-toggle.ts";
 import { HerdrClient } from "./herdr/client.ts";
 import { execFileRunner } from "./herdr/runner.ts";
@@ -14,6 +16,8 @@ streamDeck.logger.info(`starting on Node.js ${process.version}`);
 const runner = new OperationRunner((target) => new HerdrClient(target, execFileRunner));
 
 streamDeck.actions.registerAction(new SplitRight(runner));
+streamDeck.actions.registerAction(new SplitDown(runner));
 streamDeck.actions.registerAction(new ZoomToggle(runner));
+streamDeck.actions.registerAction(new TabCreate(runner));
 
 streamDeck.connect();

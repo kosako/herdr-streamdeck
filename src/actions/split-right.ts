@@ -1,8 +1,7 @@
-import streamDeck, { action, SingletonAction, type KeyDownEvent } from "@elgato/streamdeck";
+import { action, SingletonAction, type KeyDownEvent } from "@elgato/streamdeck";
 
 import type { OperationRunner } from "../operation.ts";
-import type { GlobalSettings } from "../settings.ts";
-import { showOutcome } from "./feedback.ts";
+import { handlePress } from "./press.ts";
 
 /** Splits the focused herdr pane to the right and focuses the new pane. */
 @action({ UUID: "io.github.kosako.herdr-streamdeck.pane.split-right" })
@@ -15,12 +14,8 @@ export class SplitRight extends SingletonAction {
 	}
 
 	override async onKeyDown(ev: KeyDownEvent): Promise<void> {
-		const outcome = await this.#runner.run(
-			() => streamDeck.settings.getGlobalSettings<GlobalSettings>(),
-			async (client, pane) => {
-				await client.splitPane(pane.paneId, "right");
-			},
-		);
-		await showOutcome(ev.action, "split-right", outcome);
+		await handlePress(ev, this.#runner, "split-right", async (client, pane) => {
+			await client.splitPane(pane.paneId, "right");
+		});
 	}
 }
