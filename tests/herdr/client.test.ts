@@ -1,0 +1,157 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { HerdrClient, HerdrError } from "../../src/herdr/client.ts";
+import type { RunOptions, RunResult, Runner } from "../../src/herdr/runner.ts";
+
+type Call = { file: string; args: readonly string[]; options: RunOptions };
+
+function fakeRunner(result: RunResult): { run: Runner; calls: Call[] } {
+	const calls: Call[] = [];
+	const run: Runner = async (file, args, options) => {
+		calls.push({ file, args, options });
+		return result;
+	};
+	return { run, calls };
+}
+
+const target = { herdrPath: "/opt/herdr/bin/herdr", socketPath: "/tmp/sd-test/herdr.sock" };
+
+function ok(result: unknown): RunResult {
+	return { kind: "exited", exitCode: 0, stdout: JSON.stringify({ id: "cli", result }), stderr: "" };
+}
+
+const snapshotResult = {
+	type: "session_snapshot",
+	snapshot: {
+		focused_workspace_id: "w1",
+		focused_tab_id: "w1:t1",
+		focused_pane_id: "w1:p1",
+		panes: [{ pane_id: "w1:p1", tab_id: "w1:t1", workspace_id: "w1" }],
+	},
+};
+
+async function rejectsWith(promise: Promise<unknown>, expected: Partial<HerdrError>): Promise<void> {
+	await assert.rejects(promise, (error: unknown) => {
+		assert.ok(error instanceof HerdrError);
+		for (const [key, value] of Object.entries(expected)) {
+			assert.equal(error[key as keyof HerdrError], value, key);
+		}
+		return true;
+	});
+}
+
+describe("HerdrClient", () => {
+	it("runs the configured executable with only the socket in the environment", async () => {
+		const { run, calls } = fakeRunner(ok(snapshotResult));
+		await new HerdrClient(target, run).snapshot();
+		assert.equal(calls.length, 1);
+		assert.equal(calls[0]?.file, "/opt/herdr/bin/herdr");
+		assert.deepEqual(calls[0]?.args, ["api", "snapshot"]);
+		assert.deepEqual(calls[0]?.options.env, { HERDR_SOCKET_PATH: "/tmp/sd-test/herdr.sock" });
+		assert.ok((calls[0]?.options.timeoutMs ?? 0) > 0);
+	});
+
+	it("returns the parsed snapshot", async () => {
+		const { run } = fakeRunner(ok(snapshotResult));
+		const snapshot = await new HerdrClient(target, run).snapshot();
+		assert.equal(snapshot.focusedPaneId, "w1:p1");
+	});
+
+	it("splits the named pane, focuses the new pane and returns its ID", async () => {
+		const { run, calls } = fakeRunner(ok({ type: "pane_info", pane: { pane_id: "w1:p2", tab_id: "w1:t1" } }));
+		const paneId = await new HerdrClient(target, run).splitPane("w1:p1", "right");
+		assert.equal(paneId, "w1:p2");
+		assert.deepEqual(calls[0]?.args, ["pane", "split", "w1:p1", "--direction", "right", "--focus"]);
+	});
+
+	it("passes the down direction through", async () => {
+		const { run, calls } = fakeRunner(ok({ pane: { pane_id: "w1:p2" } }));
+		await new HerdrClient(target, run).splitPane("w1:p1", "down");
+		assert.deepEqual(calls[0]?.args, ["pane", "split", "w1:p1", "--direction", "down", "--focus"]);
+	});
+
+	it("toggles zoom of the named pane and returns the new state", async () => {
+		const { run, calls } = fakeRunner(ok({ pane_id: "w1:p1", zoomed: true, changed: true }));
+		const zoomed = await new HerdrClient(target, run).toggleZoom("w1:p1");
+		assert.equal(zoomed, true);
+		assert.deepEqual(calls[0]?.args, ["pane", "zoom", "w1:p1", "--toggle"]);
+	});
+
+	describe("errors", () => {
+		it("reports herdr's error code; a rejected request was not applied", async () => {
+			const { run } = fakeRunner({
+				kind: "exited",
+				exitCode: 1,
+				stdout: "",
+				stderr: JSON.stringify({ id: "cli", error: { code: "server_not_running", message: "no server" } }),
+			});
+			await rejectsWith(new HerdrClient(target, run).splitPane("w1:p1", "right"), {
+				kind: "command-failed",
+				code: "server_not_running",
+				outcomeUnknown: false,
+			});
+		});
+
+		it("treats a non-zero exit without an error report as unknown for a layout change", async () => {
+			const { run } = fakeRunner({ kind: "exited", exitCode: 101, stdout: "", stderr: "panicked" });
+			await rejectsWith(new HerdrClient(target, run).toggleZoom("w1:p1"), {
+				kind: "command-failed",
+				code: undefined,
+				outcomeUnknown: true,
+			});
+		});
+
+		it("treats a non-zero exit of a read as a plain failure", async () => {
+			const { run } = fakeRunner({ kind: "exited", exitCode: 2, stdout: "", stderr: "usage" });
+			await rejectsWith(new HerdrClient(target, run).snapshot(), {
+				kind: "command-failed",
+				outcomeUnknown: false,
+			});
+		});
+
+		it("marks a timed-out layout change as unknown", async () => {
+			const { run } = fakeRunner({ kind: "timed-out" });
+			await rejectsWith(new HerdrClient(target, run).splitPane("w1:p1", "right"), {
+				kind: "timed-out",
+				outcomeUnknown: true,
+			});
+		});
+
+		it("marks a timed-out read as a plain failure", async () => {
+			const { run } = fakeRunner({ kind: "timed-out" });
+			await rejectsWith(new HerdrClient(target, run).snapshot(), { kind: "timed-out", outcomeUnknown: false });
+		});
+
+		it("reports an executable that could not run", async () => {
+			const { run } = fakeRunner({ kind: "failed", reason: "could not start: ENOENT" });
+			await rejectsWith(new HerdrClient(target, run).snapshot(), { kind: "run-failed" });
+		});
+
+		it("rejects output that is not JSON", async () => {
+			const { run } = fakeRunner({ kind: "exited", exitCode: 0, stdout: "not json", stderr: "" });
+			await rejectsWith(new HerdrClient(target, run).toggleZoom("w1:p1"), {
+				kind: "invalid-response",
+				outcomeUnknown: true,
+			});
+		});
+
+		it("rejects a snapshot with an unexpected shape", async () => {
+			const { run } = fakeRunner(ok({ type: "session_snapshot", snapshot: { panes: "none" } }));
+			await rejectsWith(new HerdrClient(target, run).snapshot(), { kind: "invalid-response" });
+		});
+
+		it("rejects a split result without the new pane ID", async () => {
+			const { run } = fakeRunner(ok({ pane: {} }));
+			await rejectsWith(new HerdrClient(target, run).splitPane("w1:p1", "right"), {
+				kind: "invalid-response",
+				outcomeUnknown: true,
+			});
+		});
+
+		it("rejects a zoom result without the zoom state", async () => {
+			const { run } = fakeRunner(ok({ pane_id: "w1:p1" }));
+			await rejectsWith(new HerdrClient(target, run).toggleZoom("w1:p1"), { kind: "invalid-response" });
+		});
+	});
+});
