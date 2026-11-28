@@ -32,6 +32,17 @@ describe("resolveTarget", () => {
 		});
 	});
 
+	it("refuses paths that contain NUL", () => {
+		assert.deepEqual(resolveTarget({ ...valid, herdrPath: "/opt/homebrew/bin/her\0dr" }), {
+			ok: false,
+			problem: "herdr path must not contain NUL",
+		});
+		assert.deepEqual(resolveTarget({ ...valid, socketPath: "/tmp/sd-test/\0herdr.sock" }), {
+			ok: false,
+			problem: "socket path must not contain NUL",
+		});
+	});
+
 	it("refuses values that are not strings", () => {
 		assert.equal(resolveTarget({ ...valid, herdrPath: 1 }).ok, false);
 		assert.equal(resolveTarget({ ...valid, socketPath: null }).ok, false);
