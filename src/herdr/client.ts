@@ -42,9 +42,6 @@ export class HerdrError extends Error {
 /** Upper bound for one herdr CLI call. Local socket round trips take milliseconds. */
 const COMMAND_TIMEOUT_MS = 5000;
 
-/** The CLI reports this when nothing listens on the socket, so no request was sent. */
-const SERVER_NOT_RUNNING = "server_not_running";
-
 /**
  * Runs herdr CLI commands against one explicit server socket.
  *
@@ -119,13 +116,12 @@ export class HerdrClient {
 		}
 		if (outcome.exitCode !== 0) {
 			// herdr prints errors as JSON ({ code, message }) on stderr. The error schema does not say
-			// whether a layout change was applied, so a failed layout change stays unknown unless the
-			// CLI never reached a server.
+			// whether a layout change was applied, so every failed layout change is reported as unknown.
 			const code = errorCode(outcome.stderr);
 			throw new HerdrError(
 				"command-failed",
 				`${command} exited with ${outcome.exitCode}${code === undefined ? "" : ` (${code})`}`,
-				{ code, outcomeUnknown: options.mutating && code !== SERVER_NOT_RUNNING },
+				{ code, outcomeUnknown: options.mutating },
 			);
 		}
 		const response = parseJson(outcome.stdout);

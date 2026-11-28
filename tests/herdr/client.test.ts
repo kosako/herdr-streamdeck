@@ -103,16 +103,16 @@ describe("HerdrClient", () => {
 			};
 		}
 
-		it("treats server_not_running as not applied, since no request was sent", async () => {
+		it("treats a reported error of a layout change as unknown, whatever the code", async () => {
 			const { run } = fakeRunner(failure("server_not_running"));
 			await rejectsWith(new HerdrClient(target, run).splitPane("w1:p1", "right"), {
 				kind: "command-failed",
 				code: "server_not_running",
-				outcomeUnknown: false,
+				outcomeUnknown: true,
 			});
 		});
 
-		it("treats any other reported error of a layout change as unknown", async () => {
+		it("keeps herdr's error code for any other layout change failure", async () => {
 			const { run } = fakeRunner(failure("pane_not_found"));
 			await rejectsWith(new HerdrClient(target, run).toggleZoom("w1:p1"), {
 				kind: "command-failed",
