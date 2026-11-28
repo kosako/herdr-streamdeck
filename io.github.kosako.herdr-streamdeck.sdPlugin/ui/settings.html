@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<title>herdr settings</title>
+		<style>
+			body {
+				margin: 0;
+				padding: 8px 12px;
+				font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+				font-size: 12px;
+				color: #d8d8d8;
+				background: #2d2d2d;
+			}
+			label {
+				display: block;
+				margin: 10px 0 4px;
+			}
+			input {
+				box-sizing: border-box;
+				width: 100%;
+				padding: 4px 6px;
+				border: 1px solid #555;
+				border-radius: 3px;
+				color: #eee;
+				background: #3d3d3d;
+				font-family: ui-monospace, Menlo, monospace;
+				font-size: 11px;
+			}
+			p {
+				margin: 4px 0 0;
+				color: #999;
+				font-size: 11px;
+				line-height: 1.4;
+			}
+		</style>
+	</head>
+	<body>
+		<label for="herdrPath">herdr executable (absolute path)</label>
+		<input id="herdrPath" type="text" spellcheck="false" autocomplete="off" />
+		<p>The output of <code>command -v herdr</code> in your shell.</p>
+
+		<label for="socketPath">herdr socket (absolute path)</label>
+		<input id="socketPath" type="text" spellcheck="false" autocomplete="off" />
+		<p>The <code>socket_path</code> of the session to control, from <code>herdr session list --json</code>. The keys act only on this session.</p>
+
+		<p>These settings are shared by all herdr actions.</p>
+
+		<script>
+			// Stream Deck calls this function once the property inspector is loaded.
+			// Protocol: docs.elgato.com/streamdeck/sdk/references/websocket/ui/
+			window.connectElgatoStreamDeckSocket = (port, uuid, registerEvent) => {
+				const fields = ["herdrPath", "socketPath"];
+				const socket = new WebSocket(`ws://127.0.0.1:${port}`);
+
+				socket.addEventListener("open", () => {
+					socket.send(JSON.stringify({ event: registerEvent, uuid }));
+					socket.send(JSON.stringify({ event: "getGlobalSettings", context: uuid }));
+				});
+
+				socket.addEventListener("message", (message) => {
+					const data = JSON.parse(message.data);
+					if (data.event !== "didReceiveGlobalSettings") {
+						return;
+					}
+					const settings = data.payload?.settings ?? {};
+					for (const field of fields) {
+						const input = document.getElementById(field);
+						if (document.activeElement !== input) {
+							input.value = typeof settings[field] === "string" ? settings[field] : "";
+						}
+					}
+				});
+
+				const save = () => {
+					const payload = {};
+					for (const field of fields) {
+						payload[field] = document.getElementById(field).value.trim();
+					}
+					socket.send(JSON.stringify({ event: "setGlobalSettings", context: uuid, payload }));
+				};
+				for (const field of fields) {
+					document.getElementById(field).addEventListener("change", save);
+				}
+			};
+		</script>
+	</body>
+</html>
