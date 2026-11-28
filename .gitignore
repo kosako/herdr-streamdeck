@@ -1,6 +1,14 @@
+.DS_Store
+
 # Node.js
 node_modules/
 
 # Stream Deck files
 *.sdPlugin/bin
 *.sdPlugin/logs
+
+# local の運用の file (git で管理しない)
+.claude/settings.local.json
+.agent-context.local.md
+.agent-packets/
+.agent-session-progress/
