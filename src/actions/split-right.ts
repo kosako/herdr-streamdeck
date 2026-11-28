@@ -15,10 +15,12 @@ export class SplitRight extends SingletonAction {
 	}
 
 	override async onKeyDown(ev: KeyDownEvent): Promise<void> {
-		const settings = await streamDeck.settings.getGlobalSettings<GlobalSettings>();
-		const outcome = await this.#runner.run(settings, async (client, pane) => {
-			await client.splitPane(pane.paneId, "right");
-		});
+		const outcome = await this.#runner.run(
+			() => streamDeck.settings.getGlobalSettings<GlobalSettings>(),
+			async (client, pane) => {
+				await client.splitPane(pane.paneId, "right");
+			},
+		);
 		await showOutcome(ev.action, "split-right", outcome);
 	}
 }

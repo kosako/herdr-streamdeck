@@ -7,6 +7,7 @@ import type { FocusedPane } from "../src/herdr/snapshot.ts";
 import { OperationRunner } from "../src/operation.ts";
 
 const settings = { herdrPath: "/opt/homebrew/bin/herdr", socketPath: "/tmp/sd-test/herdr.sock" };
+const loadSettings = async (): Promise<unknown> => settings;
 
 function snapshotOutput(focused: { workspace?: string | null; tab?: string | null; pane?: string | null }): RunResult {
 	const result = {
@@ -50,7 +51,7 @@ describe("OperationRunner", () => {
 		const { run, calls } = scriptedRunner([snapshotOutput({})]);
 		const { runner, targets } = runnerWith(run);
 		const seen: FocusedPane[] = [];
-		const outcome = await runner.run(settings, async (_client, pane) => {
+		const outcome = await runner.run(loadSettings, async (_client, pane) => {
 			seen.push(pane);
 		});
 		assert.deepEqual(outcome, { ok: true });
@@ -62,7 +63,7 @@ describe("OperationRunner", () => {
 	it("does not start herdr when the settings are invalid", async () => {
 		const { run, calls } = scriptedRunner([]);
 		const { runner } = runnerWith(run);
-		const outcome = await runner.run({ herdrPath: "herdr", socketPath: settings.socketPath }, async () => {
+		const outcome = await runner.run(async () => ({ herdrPath: "herdr", socketPath: settings.socketPath }), async () => {
 			assert.fail("operation must not run");
 		});
 		assert.deepEqual(outcome, {
@@ -77,7 +78,7 @@ describe("OperationRunner", () => {
 	it("does nothing when no pane has focus", async () => {
 		const { run } = scriptedRunner([snapshotOutput({ pane: null })]);
 		const { runner } = runnerWith(run);
-		const outcome = await runner.run(settings, async () => {
+		const outcome = await runner.run(loadSettings, async () => {
 			assert.fail("operation must not run");
 		});
 		assert.equal(outcome.ok, false);
@@ -87,7 +88,7 @@ describe("OperationRunner", () => {
 	it("does nothing when the focused IDs disagree with the pane list", async () => {
 		const { run } = scriptedRunner([snapshotOutput({ tab: "w1:t9" })]);
 		const { runner } = runnerWith(run);
-		const outcome = await runner.run(settings, async () => {
+		const outcome = await runner.run(loadSettings, async () => {
 			assert.fail("operation must not run");
 		});
 		assert.equal(!outcome.ok && outcome.reason, "inconsistent");
@@ -96,7 +97,7 @@ describe("OperationRunner", () => {
 	it("reports a failed snapshot without running the operation", async () => {
 		const { run } = scriptedRunner([{ kind: "timed-out" }]);
 		const { runner } = runnerWith(run);
-		const outcome = await runner.run(settings, async () => {
+		const outcome = await runner.run(loadSettings, async () => {
 			assert.fail("operation must not run");
 		});
 		assert.equal(!outcome.ok && outcome.reason, "herdr");
@@ -106,7 +107,7 @@ describe("OperationRunner", () => {
 	it("passes on an unknown outcome of a failed layout change", async () => {
 		const { run, calls } = scriptedRunner([snapshotOutput({}), { kind: "timed-out" }]);
 		const { runner } = runnerWith(run);
-		const outcome = await runner.run(settings, async (client, pane) => {
+		const outcome = await runner.run(loadSettings, async (client, pane) => {
 			await client.splitPane(pane.paneId, "right");
 		});
 		assert.equal(!outcome.ok && outcome.reason, "herdr");
@@ -128,10 +129,10 @@ describe("OperationRunner", () => {
 		const blocked = new Promise<void>((resolve) => {
 			release = resolve;
 		});
-		const first = runner.run(settings, async () => {
+		const first = runner.run(loadSettings, async () => {
 			await blocked;
 		});
-		const second = await runner.run(settings, async () => {
+		const second = await runner.run(loadSettings, async () => {
 			assert.fail("second operation must not run");
 		});
 		assert.deepEqual(second, {
@@ -145,7 +146,7 @@ describe("OperationRunner", () => {
 		assert.equal(calls.length, 1);
 
 		// Once the first operation has finished, the next press runs.
-		assert.deepEqual(await runner.run(settings, async () => {}), { ok: true });
+		assert.deepEqual(await runner.run(loadSettings, async () => {}), { ok: true });
 		assert.equal(calls.length, 2);
 	});
 
@@ -153,11 +154,54 @@ describe("OperationRunner", () => {
 		const { run } = scriptedRunner([snapshotOutput({}), snapshotOutput({})]);
 		const { runner } = runnerWith(run);
 		await assert.rejects(
-			runner.run(settings, async () => {
+			runner.run(loadSettings, async () => {
 				throw new Error("bug");
 			}),
 			/bug/,
 		);
-		assert.deepEqual(await runner.run(settings, async () => {}), { ok: true });
+		assert.deepEqual(await runner.run(loadSettings, async () => {}), { ok: true });
+	});
+
+	it("drops a press that arrives while the previous press is still reading the settings", async () => {
+		const { run, calls } = scriptedRunner([snapshotOutput({})]);
+		const { runner } = runnerWith(run);
+		let releaseSettings: () => void = () => {};
+		const settingsRead = new Promise<void>((resolve) => {
+			releaseSettings = resolve;
+		});
+		const first = runner.run(async () => {
+			await settingsRead;
+			return settings;
+		}, async () => {});
+		let loaded = 0;
+		const second = await runner.run(async () => {
+			loaded += 1;
+			return settings;
+		}, async () => {
+			assert.fail("second operation must not run");
+		});
+		assert.equal(!second.ok && second.reason, "busy");
+		assert.equal(loaded, 0, "a dropped press does not read the settings");
+		releaseSettings();
+		assert.deepEqual(await first, { ok: true });
+		assert.equal(calls.length, 1);
+	});
+
+	it("reports a failure to read the settings without their values and frees the runner", async () => {
+		const { run, calls } = scriptedRunner([snapshotOutput({})]);
+		const { runner } = runnerWith(run);
+		const outcome = await runner.run(async () => {
+			throw new TypeError("value /secret/path was rejected");
+		}, async () => {
+			assert.fail("operation must not run");
+		});
+		assert.deepEqual(outcome, {
+			ok: false,
+			reason: "settings",
+			detail: "could not read the settings (TypeError)",
+			outcomeUnknown: false,
+		});
+		assert.equal(calls.length, 0);
+		assert.deepEqual(await runner.run(loadSettings, async () => {}), { ok: true });
 	});
 });

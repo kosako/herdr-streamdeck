@@ -25,7 +25,9 @@ export type OperationOutcome =
  * Runs pane operations one at a time.
  *
  * A key press that arrives while an operation is running is dropped rather than queued,
- * so repeated or duplicated key events cannot create several panes.
+ * so repeated or duplicated key events cannot create several panes. The check happens
+ * synchronously when the press arrives; everything asynchronous, including reading the
+ * settings, runs inside the exclusive section.
  * Each operation reads a fresh snapshot and acts on the focused pane by its explicit ID.
  */
 export class OperationRunner {
@@ -36,19 +38,28 @@ export class OperationRunner {
 		this.#createClient = createClient;
 	}
 
-	async run(settings: unknown, operation: PaneOperation): Promise<OperationOutcome> {
+	/** `loadSettings` reads the plugin's global settings; it is called only when the press is not dropped. */
+	async run(loadSettings: () => Promise<unknown>, operation: PaneOperation): Promise<OperationOutcome> {
 		if (this.#busy) {
 			return { ok: false, reason: "busy", detail: "another operation is running", outcomeUnknown: false };
 		}
 		this.#busy = true;
 		try {
-			return await this.#runExclusive(settings, operation);
+			return await this.#runExclusive(loadSettings, operation);
 		} finally {
 			this.#busy = false;
 		}
 	}
 
-	async #runExclusive(settings: unknown, operation: PaneOperation): Promise<OperationOutcome> {
+	async #runExclusive(loadSettings: () => Promise<unknown>, operation: PaneOperation): Promise<OperationOutcome> {
+		let settings: unknown;
+		try {
+			settings = await loadSettings();
+		} catch (error) {
+			// The error is reported by its type only, so no setting value reaches the log.
+			const type = error instanceof Error ? error.name : typeof error;
+			return { ok: false, reason: "settings", detail: `could not read the settings (${type})`, outcomeUnknown: false };
+		}
 		const resolved = resolveTarget(settings);
 		if (!resolved.ok) {
 			return { ok: false, reason: "settings", detail: resolved.problem, outcomeUnknown: false };
