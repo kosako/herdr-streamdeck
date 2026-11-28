@@ -31,13 +31,13 @@ Stream Deck の plugin は herdr のペインの外で動くので、herdr が�
 | pane | `pane_id`、`tab_id`、`focused`、`agent`、`agent_status` |
 | layout (tab ごと) | `zoomed`、`focused_pane_id`、ペインの矩形、split の木 |
 
-- 確かめた: tab の `number` は tab の ID の末尾から決まる番号で、`tabs` の配列の中で番号の順に並んでいない tab がある。
-- 推定: `number` は作成の順で、表示の順ではない。表示の順は `tabs` の配列の順。PoC で TUI の表示と照らして確かめる。
+- 確かめた: 観測した snapshot では、tab の `number` は tab の ID の末尾を 32 進数として読んだ値と一致した。`tabs` の配列の中で、`number` の順に並んでいない tab があった。
+- 推定: `number` は ID と同じく作成の順で決まり、表示の順ではない。表示の順は `tabs` の配列の順。PoC で TUI の表示と照らして確かめる。
 - 確かめた: `agent_status` は `idle`、`working`、`blocked`、`done`、`unknown` のどれか。終了の保護の判断に使える。
 
 ## API の制約
 
-- 確かめた: タブの前後移動とペインの巡回の method は無い。`tab.focus` と `pane.focus` を ID で呼ぶ。
+- 確かめた: 前後のタブにフォーカスを移す method と、ペインのフォーカスを巡回させる method は無い。`tab.focus` と `pane.focus` を ID で呼ぶ。
   herdr のキー操作には `previous_tab`、`next_tab`、`cycle_pane_next`、`cycle_pane_previous` がある。
   plugin の順序と端の折り返しを、これらと合わせる方法は PoC で確かめる。
 - 確かめた: `pane.split` は `right` と `down` の方向を持ち、作ったペインにフォーカスするかを指定できる。
@@ -57,7 +57,7 @@ Stream Deck の plugin は herdr のペインの外で動くので、herdr が�
 | [JJLiebig/herdr-plugins](https://github.com/JJLiebig/herdr-plugins) の stream-deck | MIT | Stream Deck+ (dial が必須) | スレッドの pin、inbox、Continue / Zoom / Stop | zoom だけ |
 | [vaclavik-xyz/herdeck](https://github.com/vaclavik-xyz/herdeck) | MIT | Ulanzi D200 / Elgato (Python) | 承認、拒否、停止のパネル | 無し |
 
-- どれも主な目的はエージェントの監視と承認です。分割、タブの移動、終了の保護を単独のアクションとして持つものはありません。
+- どれも主な目的はエージェントの監視と承認です。分割、タブのフォーカスの切り替え、終了の保護を単独のアクションとして持つものはありません。
 - そのため fork はせず、新しく作ります。
 - timvdhoorn の CLI client は、shell を通さずに `execFile` で herdr を起動し、`HERDR_SOCKET_PATH` で接続先を選びます。構成と test の参考にします。
 - JJLiebig の plugin の UUID は `dev.herdr.streamdeck` です。この plugin の UUID は、これと衝突しない名前にします。
