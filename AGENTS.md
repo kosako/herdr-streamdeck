@@ -15,6 +15,7 @@
 ## 正本
 
 - `docs/stage0-findings.md`: 実装の前の調査の記録。herdr の snapshot で取れるもの、API の制約、既存の OSS との比較。
+- `docs/poc-results.md`: PoC (段階 1) の実機での確認の記録と、段階 0 で残した問いの答え。
 - `README.md`: 利用者向けの説明と今の状態。
 - planning の文書 (dashboard、作業ログ、private な参照先) は repo の外に置く。手元の参照先は `.agent-context.local.md` に
   まとめる。この file は git の管理外で、利用者が持ち、agent は読むだけにする。中の参照先を tracked な file に写さない。
@@ -29,6 +30,16 @@
 - 変更系の command の結果が分からないとき (timeout など) は、再実行しない。
 - 開発中の確認は、使い捨ての名前付き session で行う。利用者が普段使う session に変更系の command を送らない。
 
+## Stream Deck の plugin
+
+- plugin の folder は `io.github.kosako.herdr-streamdeck.sdPlugin/`。manifest、アイコン、設定画面 (`ui/settings.html`) を置く。
+  `bin/` と `logs/` は build と実行で作られ、git の対象にしない。
+- plugin の UUID (`io.github.kosako.herdr-streamdeck`) と各アクションの UUID は変えない。利用者のプロファイルが UUID で参照する。
+- 設定は global settings の `herdrPath` と `socketPath` (どちらも絶対 path)。既定値で補わない。
+- 設定画面は外部の script を読まない。Property Inspector の WebSocket の仕組みを直接使う。
+- アクションの class は薄くし、判断 (設定の検査、対象の決定、連打の抑止) は node の test で確かめられる module に置く。
+  decorator を使う action の file は node の test から import しない (Node の型の除去は decorator を扱えない)。
+
 ## 開発
 
 - Issue ごとに小さな PR にする。無関係な refactor をしない。
@@ -42,8 +53,10 @@
 ## 検査
 
 - CI の job `check` が、default branch の必須の check になっている。tracked な JSON が読めること、tracked な file に
-  home の下の path が無いこと (`scripts/check-home-paths.py`)、型の検査、単体 test を確かめる。
+  home の下の path が無いこと (`scripts/check-home-paths.py`)、型の検査、単体 test、plugin の build と Elgato の CLI の検証を
+  確かめる。
 - 検査を足すときも、この job に step を足し、job の名前は変えない (変えるなら `.github/repo-baseline.json` も同じ PR で直す)。
   paths で job を絞らない (必須の check が報告されない PR は merge できない)。
-- 手元では `npm run typecheck`、`npm test`、`python3 -I scripts/check-home-paths.py` で同じ検査を走らせられる。
+- 手元では `npm run typecheck`、`npm test`、`npm run build`、`npm run validate`、`python3 -I scripts/check-home-paths.py` で
+  同じ検査を走らせられる。
   node の版は `.node-version`。
