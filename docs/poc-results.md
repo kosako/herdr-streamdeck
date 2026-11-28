@@ -24,6 +24,8 @@
 | Stream Deck から起動した process の Node.js と、herdr の見つけ方 | plugin は Stream Deck が同梱する Node.js 24 (v24.22.1) で動いた。herdr と socket は、設定の絶対 path で渡す |
 | 名前付きの session が別の server と socket を持つか | 持つ。`herdr session list --json` の `socket_path` が session ごとに違い、snapshot の中身も別だった |
 | 普通の shell のペインの `agent_status` | エージェントのいないペインは `unknown` を返した (`agent` の field は無い)。終了の保護で `unknown` を拒むと、普通のペインを閉じられない。段階 2 で条件を見直す |
-| タブの表示の順と、`tabs` の配列の順 | 未確認。タブの前後移動 (段階 2) で確かめる |
-| ペインの巡回の順と端の折り返し | 未確認。ペインの前後移動 (段階 2) で確かめる |
-| 最後のペインやタブを CLI で閉じたときの影響 | 未確認。終了のアクション (段階 2) で確かめる |
+| タブの表示の順と、`tabs` の配列の順 | 同じ (herdr の source で確かめた)。`number` は位置ではない。[herdr の振る舞い](herdr-behavior.md) |
+| ペインの巡回の順と端の折り返し | snapshot の `panes` の順 (分割の木の深さ優先) で、端で折り返す (source で確かめた)。[herdr の振る舞い](herdr-behavior.md) |
+| 最後のペインやタブを CLI で閉じたときの影響 | タブの最後のペインを閉じるとタブも、workspace の最後のタブを閉じると workspace も閉じる。確認は出ない (source で確かめた)。[herdr の振る舞い](herdr-behavior.md) |
+
+段階 2 の実装の後に、これらを実機でも確かめる。
