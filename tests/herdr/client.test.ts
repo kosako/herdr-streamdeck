@@ -86,6 +86,19 @@ describe("HerdrClient", () => {
 		assert.deepEqual(calls[0]?.args, ["pane", "split", "w1:p1", "--direction", "down", "--focus"]);
 	});
 
+	it("adds a tab to the named workspace, focuses it and returns its ID", async () => {
+		const { run, calls } = fakeRunner(
+			ok({
+				type: "tab_created",
+				tab: { tab_id: "w1:t3", workspace_id: "w1", number: 3, focused: true },
+				root_pane: { pane_id: "w1:p4", tab_id: "w1:t3", workspace_id: "w1" },
+			}),
+		);
+		const tabId = await new HerdrClient(target, run).createTab("w1");
+		assert.equal(tabId, "w1:t3");
+		assert.deepEqual(calls[0]?.args, ["tab", "create", "--workspace", "w1", "--focus"]);
+	});
+
 	it("toggles zoom of the named pane and returns the new state", async () => {
 		const { run, calls } = fakeRunner(ok(zoomResult));
 		const zoomed = await new HerdrClient(target, run).toggleZoom("w1:p1");
@@ -191,6 +204,19 @@ describe("HerdrClient", () => {
 			await rejectsWith(new HerdrClient(target, run).splitPane("w1:p1", "right"), {
 				kind: "invalid-response",
 			});
+		});
+
+		it("rejects a tab create result without the new tab ID", async () => {
+			const { run } = fakeRunner(ok({ type: "tab_created", tab: {}, root_pane: {} }));
+			await rejectsWith(new HerdrClient(target, run).createTab("w1"), {
+				kind: "invalid-response",
+				outcomeUnknown: true,
+			});
+		});
+
+		it("rejects a tab create result of another type", async () => {
+			const { run } = fakeRunner(ok({ type: "tab_info", tab: { tab_id: "w1:t3" } }));
+			await rejectsWith(new HerdrClient(target, run).createTab("w1"), { kind: "invalid-response" });
 		});
 
 		it("rejects a zoom result without the zoom state", async () => {

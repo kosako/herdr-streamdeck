@@ -84,6 +84,21 @@ export class HerdrClient {
 		return result.pane.pane_id;
 	}
 
+	/** Adds a tab to `workspaceId` and focuses it. Returns the new tab's ID. */
+	async createTab(workspaceId: string): Promise<string> {
+		const result = await this.#invoke(["tab", "create", "--workspace", workspaceId, "--focus"], { mutating: true });
+		// Schema: { type: "tab_created", tab: TabInfo, root_pane: PaneInfo }
+		if (
+			!isRecord(result) ||
+			result.type !== "tab_created" ||
+			!isRecord(result.tab) ||
+			typeof result.tab.tab_id !== "string"
+		) {
+			throw new HerdrError("invalid-response", "unexpected tab create result shape", { outcomeUnknown: true });
+		}
+		return result.tab.tab_id;
+	}
+
 	/** Toggles zoom of `paneId`. Returns whether the pane is zoomed afterwards. */
 	async toggleZoom(paneId: string): Promise<boolean> {
 		const result = await this.#invoke(["pane", "zoom", paneId, "--toggle"], { mutating: true });

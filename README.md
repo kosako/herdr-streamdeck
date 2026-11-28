@@ -3,7 +3,7 @@
 Stream Deck のボタンで、[herdr](https://herdr.dev) のターミナルの layout を操作する plugin です。
 ペインの分割、タブとペインのフォーカスの切り替え、zoom、終了を、それぞれ独立したアクションとして提供します。
 
-今は PoC の段階です。左右の分割と zoom の 2 つのアクションが動きます。配布用の package はまだありません。
+今は段階 2 (基本の操作) を作っている途中です。左右と上下の分割、zoom、新規タブのアクションが動きます。配布用の package はまだありません。
 
 ## 範囲
 
@@ -16,12 +16,12 @@ Stream Deck のボタンで、[herdr](https://herdr.dev) のターミナルの l
 | アクション | UUID | 状態 |
 | --- | --- | --- |
 | 左右に分割 (Split Right) | `io.github.kosako.herdr-streamdeck.pane.split-right` | 使える |
+| 上下に分割 (Split Down) | `io.github.kosako.herdr-streamdeck.pane.split-down` | 使える |
 | zoom の切り替え (Zoom Toggle) | `io.github.kosako.herdr-streamdeck.pane.zoom-toggle` | 使える |
+| タブを足す (New Tab) | `io.github.kosako.herdr-streamdeck.tab.create` | 使える |
 | 前後のタブにフォーカスを移す | `tab.previous` / `tab.next` (予定) | 未実装 |
-| タブを足す | `tab.create` (予定) | 未実装 |
-| タブを閉じる (長押しと保護の条件つき) | `tab.close` (予定) | 未実装 |
 | 前後のペインにフォーカスを移す | `pane.previous` / `pane.next` (予定) | 未実装 |
-| 上下に分割 | `pane.split-down` (予定) | 未実装 |
+| タブを閉じる (長押しと保護の条件つき) | `tab.close` (予定) | 未実装 |
 | ペインを閉じる (長押しと保護の条件つき) | `pane.close` (予定) | 未実装 |
 
 plugin の UUID は `io.github.kosako.herdr-streamdeck` です。プロファイルはアクションを UUID で参照するので、UUID は変えません。

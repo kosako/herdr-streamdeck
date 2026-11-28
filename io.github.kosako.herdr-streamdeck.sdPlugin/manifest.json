@@ -21,6 +21,23 @@
 			]
 		},
 		{
+			"Name": "Split Down",
+			"UUID": "io.github.kosako.herdr-streamdeck.pane.split-down",
+			"Icon": "imgs/actions/split-down/icon",
+			"Tooltip": "Splits the focused herdr pane downward and focuses the new pane.",
+			"PropertyInspectorPath": "ui/settings.html",
+			"Controllers": [
+				"Keypad"
+			],
+			"SupportedInMultiActions": false,
+			"States": [
+				{
+					"Image": "imgs/actions/split-down/key",
+					"ShowTitle": false
+				}
+			]
+		},
+		{
 			"Name": "Zoom Toggle",
 			"UUID": "io.github.kosako.herdr-streamdeck.pane.zoom-toggle",
 			"Icon": "imgs/actions/zoom-toggle/icon",
@@ -36,12 +53,29 @@
 					"ShowTitle": false
 				}
 			]
+		},
+		{
+			"Name": "New Tab",
+			"UUID": "io.github.kosako.herdr-streamdeck.tab.create",
+			"Icon": "imgs/actions/tab-create/icon",
+			"Tooltip": "Adds a tab to the focused herdr workspace and focuses it.",
+			"PropertyInspectorPath": "ui/settings.html",
+			"Controllers": [
+				"Keypad"
+			],
+			"SupportedInMultiActions": false,
+			"States": [
+				{
+					"Image": "imgs/actions/tab-create/key",
+					"ShowTitle": false
+				}
+			]
 		}
 	],
 	"Category": "herdr",
 	"CategoryIcon": "imgs/plugin/category-icon",
 	"CodePath": "bin/plugin.js",
-	"Description": "Control herdr terminal layout (split, zoom) from Stream Deck keys.",
+	"Description": "Control herdr terminal layout (split, zoom, tabs) from Stream Deck keys.",
 	"Icon": "imgs/plugin/marketplace",
 	"SDKVersion": 3,
 	"Software": {
