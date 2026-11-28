@@ -3,7 +3,7 @@
 Stream Deck のボタンで、[herdr](https://herdr.dev) のターミナルの layout を操作する plugin です。
 ペインの分割、タブとペインのフォーカスの切り替え、zoom、終了を、それぞれ独立したアクションとして提供します。
 
-今は調査と PoC の段階で、まだ動く plugin はありません。
+今は PoC の段階です。左右の分割と zoom の 2 つのアクションが動きます。配布用の package はまだありません。
 
 ## 範囲
 
@@ -11,21 +11,71 @@ Stream Deck のボタンで、[herdr](https://herdr.dev) のターミナルの l
 - エージェントの状態の監視や、承認・拒否の操作は扱いません。
 - 対象は macOS です。
 
-## 予定しているアクション
+## アクション
 
-| ID 候補 | 機能 |
-| --- | --- |
-| `tab.previous` / `tab.next` | 今の workspace の前後のタブにフォーカスを移す |
-| `tab.create` | 今の workspace にタブを足す |
-| `tab.close` | タブを閉じる (長押しと保護の条件つき) |
-| `pane.previous` / `pane.next` | 今のタブの前後のペインにフォーカスを移す |
-| `pane.split-right` / `pane.split-down` | 今のペインを左右、上下に分割する |
-| `pane.zoom-toggle` | 今のペインの zoom を切り替える |
-| `pane.close` | ペインを閉じる (長押しと保護の条件つき) |
+| アクション | UUID | 状態 |
+| --- | --- | --- |
+| 左右に分割 (Split Right) | `io.github.kosako.herdr-streamdeck.pane.split-right` | 使える |
+| zoom の切り替え (Zoom Toggle) | `io.github.kosako.herdr-streamdeck.pane.zoom-toggle` | 使える |
+| 前後のタブにフォーカスを移す | `tab.previous` / `tab.next` (予定) | 未実装 |
+| タブを足す | `tab.create` (予定) | 未実装 |
+| タブを閉じる (長押しと保護の条件つき) | `tab.close` (予定) | 未実装 |
+| 前後のペインにフォーカスを移す | `pane.previous` / `pane.next` (予定) | 未実装 |
+| 上下に分割 | `pane.split-down` (予定) | 未実装 |
+| ペインを閉じる (長押しと保護の条件つき) | `pane.close` (予定) | 未実装 |
+
+plugin の UUID は `io.github.kosako.herdr-streamdeck` です。プロファイルはアクションを UUID で参照するので、UUID は変えません。
+
+## 動き
+
+- キーを押すたびに `herdr api snapshot` を読み、herdr の UI でフォーカス中のペインを、ID を明示して操作します。
+- 操作するのは、設定した socket の 1 つの herdr server だけです。別の session に切り替えたり、server を起動したりしません。
+- 操作の結果は、キーに緑のチェック (成功) か警告 (失敗) で出ます。失敗の理由は plugin の log に残ります。
+- 操作の途中で押したキーは捨てます。連打しても、ペインは押した回数より多くはできません。
+- 分割や zoom の command が失敗したり、時間内に終わらなかったりしたときは、再実行しません。
+
+## 必要なもの
+
+- macOS、Stream Deck 7.1 以上
+- herdr 0.9.5 で確かめています。
+
+## 開発中の plugin を入れる
+
+```sh
+npm ci
+npm run build
+npx streamdeck link io.github.kosako.herdr-streamdeck.sdPlugin
+```
+
+Stream Deck の app のアクションの一覧に「herdr」が出ないときは、app を起動し直します。外すときは
+`npx streamdeck unlink io.github.kosako.herdr-streamdeck` です。
+
+## 設定
+
+アクションをキーに置き、設定欄に次の 2 つを入れます。設定は herdr のすべてのアクションで共有です。
+
+| 欄 | 入れる値 | 調べ方 |
+| --- | --- | --- |
+| herdr executable | herdr の実行ファイルの絶対 path | shell で `command -v herdr` |
+| herdr socket | 操作したい session の socket の絶対 path | `herdr session list --json` の `socket_path` |
+
+Stream Deck から起動した plugin は shell の `PATH` を持たないので、絶対 path で指定します。socket の path は 103 bytes までです
+(macOS の上限)。
+
+## 開発
+
+- `npm run typecheck`: 型の検査
+- `npm test`: 単体 test (`node --test`。TypeScript を Node の型の除去で直接読む)
+- `npm run build`: plugin を `io.github.kosako.herdr-streamdeck.sdPlugin/bin/` に build する
+- `npm run validate`: Elgato の CLI で plugin を検証する
+- plugin のアイコン (PNG) は `assets/plugin-icon.svg` から作る: `sips -s format png -z 256 256 assets/plugin-icon.svg --out io.github.kosako.herdr-streamdeck.sdPlugin/imgs/plugin/marketplace.png` (512 の @2x も同じように作る)
+
+変更系の動きを試すときは、使い捨ての名前付き session (`herdr --session <名前>`) の socket を設定し、普段の session は使いません。
 
 ## ドキュメント
 
 - [段階 0 の調査結果](docs/stage0-findings.md)
+- [PoC の結果](docs/poc-results.md)
 
 ## License
 
