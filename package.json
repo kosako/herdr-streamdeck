@@ -1,0 +1,17 @@
+{
+	"name": "herdr-streamdeck",
+	"private": true,
+	"type": "module",
+	"engines": {
+		"node": ">=24"
+	},
+	"scripts": {
+		"typecheck": "tsc --noEmit",
+		"test": "node --test \"tests/**/*.test.ts\""
+	},
+	"devDependencies": {
+		"@tsconfig/node20": "^20.1.11",
+		"@types/node": "^24.10.0",
+		"typescript": "~5.9.3"
+	}
+}
