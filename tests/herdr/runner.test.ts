@@ -41,6 +41,18 @@ describe("execFileRunner", () => {
 		assert.deepEqual(result, { kind: "timed-out" });
 	});
 
+	it("reports arguments that execFile rejects instead of rejecting the promise", async () => {
+		const cases: [string, string[], Record<string, string>][] = [
+			[node, ["-e", "a\0b"], {}],
+			["/nonexistent/her\0dr", [], {}],
+			[node, ["-e", ""], { HERDR_SOCKET_PATH: "/tmp/a\0b" }],
+		];
+		for (const [file, args, env] of cases) {
+			const result = await execFileRunner(file, args, { env, timeoutMs: 10_000 });
+			assert.deepEqual(result, { kind: "failed", reason: "could not start: ERR_INVALID_ARG_VALUE" });
+		}
+	});
+
 	it("reports an executable that cannot be started", async () => {
 		const result = await execFileRunner("/nonexistent/herdr", ["api", "snapshot"], {
 			env: {},

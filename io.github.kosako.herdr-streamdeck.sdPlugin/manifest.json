@@ -1,0 +1,61 @@
+{
+	"Name": "herdr",
+	"Version": "0.1.0.0",
+	"Author": "kosako",
+	"Actions": [
+		{
+			"Name": "Split Right",
+			"UUID": "io.github.kosako.herdr-streamdeck.pane.split-right",
+			"Icon": "imgs/actions/split-right/icon",
+			"Tooltip": "Splits the focused herdr pane to the right and focuses the new pane.",
+			"PropertyInspectorPath": "ui/settings.html",
+			"Controllers": [
+				"Keypad"
+			],
+			"SupportedInMultiActions": false,
+			"States": [
+				{
+					"Image": "imgs/actions/split-right/key",
+					"ShowTitle": false
+				}
+			]
+		},
+		{
+			"Name": "Zoom Toggle",
+			"UUID": "io.github.kosako.herdr-streamdeck.pane.zoom-toggle",
+			"Icon": "imgs/actions/zoom-toggle/icon",
+			"Tooltip": "Zooms the focused herdr pane, or restores it.",
+			"PropertyInspectorPath": "ui/settings.html",
+			"Controllers": [
+				"Keypad"
+			],
+			"SupportedInMultiActions": false,
+			"States": [
+				{
+					"Image": "imgs/actions/zoom-toggle/key",
+					"ShowTitle": false
+				}
+			]
+		}
+	],
+	"Category": "herdr",
+	"CategoryIcon": "imgs/plugin/category-icon",
+	"CodePath": "bin/plugin.js",
+	"Description": "Control herdr terminal layout (split, zoom) from Stream Deck keys.",
+	"Icon": "imgs/plugin/marketplace",
+	"SDKVersion": 3,
+	"Software": {
+		"MinimumVersion": "7.1"
+	},
+	"OS": [
+		{
+			"Platform": "mac",
+			"MinimumVersion": "12"
+		}
+	],
+	"Nodejs": {
+		"Version": "24",
+		"Debug": "disabled"
+	},
+	"UUID": "io.github.kosako.herdr-streamdeck"
+}

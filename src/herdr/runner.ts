@@ -22,23 +22,34 @@ const MAX_OUTPUT_BYTES = 16 * 1024 * 1024;
 
 export const execFileRunner: Runner = (file, args, options) =>
 	new Promise((resolve) => {
-		execFile(
-			file,
-			[...args],
-			{
-				env: { ...options.env },
-				timeout: options.timeoutMs,
-				killSignal: "SIGKILL",
-				maxBuffer: MAX_OUTPUT_BYTES,
-				shell: false,
-				windowsHide: true,
-				encoding: "utf8",
-			},
-			(error, stdout, stderr) => {
-				resolve(classify(error, stdout, stderr));
-			},
-		);
+		try {
+			execFile(
+				file,
+				[...args],
+				{
+					env: { ...options.env },
+					timeout: options.timeoutMs,
+					killSignal: "SIGKILL",
+					maxBuffer: MAX_OUTPUT_BYTES,
+					shell: false,
+					windowsHide: true,
+					encoding: "utf8",
+				},
+				(error, stdout, stderr) => {
+					resolve(classify(error, stdout, stderr));
+				},
+			);
+		} catch (error) {
+			// execFile throws synchronously for arguments it rejects (a NUL byte, for example).
+			// No process was started.
+			const code = isNodeError(error) && typeof error.code === "string" ? error.code : "unknown error";
+			resolve({ kind: "failed", reason: `could not start: ${code}` });
+		}
 	});
+
+function isNodeError(error: unknown): error is NodeJS.ErrnoException {
+	return error instanceof Error && "code" in error;
+}
 
 function classify(error: ExecFileException | null, stdout: string, stderr: string): RunResult {
 	if (error === null) {

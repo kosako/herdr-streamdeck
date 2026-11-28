@@ -1,0 +1,29 @@
+# PoC (段階 1) の結果
+
+2026-11-28 に、左右分割と zoom の 2 つのアクションを実機で確かめた記録です。
+[段階 0 の調査結果](stage0-findings.md) の「PoC で確かめること」への答えも、ここに書きます。
+
+## 確かめた環境
+
+- Stream Deck app 7.6.1、15 キーの device
+- herdr 0.9.5
+- 対象の session: 使い捨ての名前付き session (`herdr --session <名前>`)。普段の session とは別の socket を持つ。
+
+## 結果
+
+- Split Right と Zoom Toggle のキーが動いた。キーに緑のチェックが出て、フォーカス中のペインが分割され、zoom が切り替わった。
+- 普段の session は、確認の前後で workspace、tab、pane の数とペインの ID が同じだった。変更系の command は届いていない。
+- 設定画面で保存した値が plugin に届いた。Property Inspector の `getGlobalSettings` と `setGlobalSettings` の `context` には、
+  `connectElgatoStreamDeckSocket` に渡される uuid を使えばよい。
+- shell から同じ client で、`pane split` は `type: pane_info`、`pane zoom --toggle` は `type: pane_zoom` の結果を返すことを、実際の出力で確かめた。
+
+## 段階 0 で「PoC で確かめる」とした項目
+
+| 項目 | 結果 |
+| --- | --- |
+| Stream Deck から起動した process の Node.js と、herdr の見つけ方 | plugin は Stream Deck が同梱する Node.js 24 (v24.22.1) で動いた。herdr と socket は、設定の絶対 path で渡す |
+| 名前付きの session が別の server と socket を持つか | 持つ。`herdr session list --json` の `socket_path` が session ごとに違い、snapshot の中身も別だった |
+| 普通の shell のペインの `agent_status` | エージェントのいないペインは `unknown` を返した (`agent` の field は無い)。終了の保護で `unknown` を拒むと、普通のペインを閉じられない。段階 2 で条件を見直す |
+| タブの表示の順と、`tabs` の配列の順 | 未確認。タブの前後移動 (段階 2) で確かめる |
+| ペインの巡回の順と端の折り返し | 未確認。ペインの前後移動 (段階 2) で確かめる |
+| 最後のペインやタブを CLI で閉じたときの影響 | 未確認。終了のアクション (段階 2) で確かめる |
