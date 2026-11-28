@@ -25,7 +25,8 @@ import re
 import subprocess
 import sys
 
-HOME_PATH = re.compile(rb"(?:^|[^A-Za-z0-9._~%-])/(?:Users|home)/[A-Za-z0-9._-]+/")
+# A user name may also hold "@" and "+" (for example a name taken from an email address).
+HOME_PATH = re.compile(rb"(?:^|[^A-Za-z0-9._~%-])/(?:Users|home)/[A-Za-z0-9._@+-]+/")
 
 
 def tracked_files() -> list[bytes]:
