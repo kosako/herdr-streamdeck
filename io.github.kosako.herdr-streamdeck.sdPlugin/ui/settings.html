@@ -89,7 +89,8 @@
 						if (current === null) {
 							return;
 						}
-						current = { ...current, [field]: input.value.trim() };
+						// Saved exactly as typed: trimming could turn it into a different path.
+						current = { ...current, [field]: input.value };
 						socket.send(JSON.stringify({ event: "setGlobalSettings", context: uuid, payload: current }));
 					});
 				}

@@ -47,8 +47,9 @@ npm run build
 npx streamdeck link io.github.kosako.herdr-streamdeck.sdPlugin
 ```
 
-Stream Deck の app のアクションの一覧に「herdr」が出ないときは、app を起動し直します。外すときは
-`npx streamdeck unlink io.github.kosako.herdr-streamdeck` です。
+Stream Deck の app のアクションの一覧に「herdr」が出ないときは、app を起動し直します。build し直した plugin を
+読み込ませるときも、app を起動し直します (手元では `npx streamdeck restart` が成功と出ても、plugin の process は
+起動し直されなかった)。外すときは `npx streamdeck unlink io.github.kosako.herdr-streamdeck` です。
 
 ## 設定
 
@@ -60,7 +61,7 @@ Stream Deck の app のアクションの一覧に「herdr」が出ないとき�
 | herdr socket | 操作したい session の socket の絶対 path | `herdr session list --json` の `socket_path` |
 
 Stream Deck から起動した plugin は shell の `PATH` を持たないので、絶対 path で指定します。socket の path は 103 bytes までです
-(macOS の上限)。
+(macOS の上限)。値は入れたとおりに使い、前後の空白は削りません。前後に空白があると、キーに警告が出ます。
 
 ## 開発
 

@@ -32,6 +32,23 @@ describe("resolveTarget", () => {
 		});
 	});
 
+	it("refuses surrounding whitespace instead of trimming it into another path", () => {
+		assert.deepEqual(resolveTarget({ ...valid, socketPath: `${valid.socketPath} ` }), {
+			ok: false,
+			problem: "socket path has leading or trailing whitespace",
+		});
+		assert.deepEqual(resolveTarget({ ...valid, herdrPath: ` ${valid.herdrPath}` }), {
+			ok: false,
+			problem: "herdr path has leading or trailing whitespace",
+		});
+		assert.equal(resolveTarget({ ...valid, socketPath: `${valid.socketPath}\t` }).ok, false);
+	});
+
+	it("keeps inner spaces, which are part of a valid path", () => {
+		const socketPath = "/tmp/sd test/herdr.sock";
+		assert.deepEqual(resolveTarget({ ...valid, socketPath }), { ok: true, target: { ...valid, socketPath } });
+	});
+
 	it("refuses paths that contain NUL", () => {
 		assert.deepEqual(resolveTarget({ ...valid, herdrPath: "/opt/homebrew/bin/her\0dr" }), {
 			ok: false,
