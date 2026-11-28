@@ -77,6 +77,7 @@ Stream Deck から起動した plugin は shell の `PATH` を持たないので
 
 - [段階 0 の調査結果](docs/stage0-findings.md)
 - [PoC の結果](docs/poc-results.md)
+- [herdr 0.9.5 の振る舞い (source で確かめたこと)](docs/herdr-behavior.md)
 
 ## License
 

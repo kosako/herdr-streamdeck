@@ -16,6 +16,8 @@
 
 - `docs/stage0-findings.md`: 実装の前の調査の記録。herdr の snapshot で取れるもの、API の制約、既存の OSS との比較。
 - `docs/poc-results.md`: PoC (段階 1) の実機での確認の記録と、段階 0 で残した問いの答え。
+- `docs/herdr-behavior.md`: herdr 0.9.5 の source で確かめた振る舞い (タブとペインの順序、前後移動の計算、close の範囲、
+  `agent_status`)。前後移動と close は、ここに書いた herdr の動きに合わせる。
 - `README.md`: 利用者向けの説明と今の状態。
 - planning の文書 (dashboard、作業ログ、private な参照先) は repo の外に置く。手元の参照先は `.agent-context.local.md` に
   まとめる。この file は git の管理外で、利用者が持ち、agent は読むだけにする。中の参照先を tracked な file に写さない。
