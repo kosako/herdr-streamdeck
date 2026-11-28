@@ -1,7 +1,7 @@
 # herdr-streamdeck
 
 Stream Deck のボタンで、[herdr](https://herdr.dev) のターミナルの layout を操作する plugin です。
-ペインの分割、タブとペインの移動、zoom、終了を、それぞれ独立したアクションとして提供します。
+ペインの分割、タブとペインのフォーカスの切り替え、zoom、終了を、それぞれ独立したアクションとして提供します。
 
 今は調査と PoC の段階で、まだ動く plugin はありません。
 
@@ -15,10 +15,10 @@ Stream Deck のボタンで、[herdr](https://herdr.dev) のターミナルの l
 
 | ID 候補 | 機能 |
 | --- | --- |
-| `tab.previous` / `tab.next` | 今の workspace の前後のタブへ移る |
+| `tab.previous` / `tab.next` | 今の workspace の前後のタブにフォーカスを移す |
 | `tab.create` | 今の workspace にタブを足す |
 | `tab.close` | タブを閉じる (長押しと保護の条件つき) |
-| `pane.previous` / `pane.next` | 今のタブの前後のペインへ移る |
+| `pane.previous` / `pane.next` | 今のタブの前後のペインにフォーカスを移す |
 | `pane.split-right` / `pane.split-down` | 今のペインを左右、上下に分割する |
 | `pane.zoom-toggle` | 今のペインの zoom を切り替える |
 | `pane.close` | ペインを閉じる (長押しと保護の条件つき) |

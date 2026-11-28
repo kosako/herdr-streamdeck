@@ -16,6 +16,8 @@ Stream Deck の plugin は herdr のペインの外で動くので、herdr が�
 
 - 確かめた: `herdr api snapshot` は、変数なしでも既定の socket で読める。
 - 確かめた: snapshot に `focused_workspace_id`、`focused_tab_id`、`focused_pane_id` がある。UI でフォーカス中の対象を、明示 ID で決められる。
+- 確かめた: schema では、この 3 つの field は必須ではなく、値は文字列か `null`。
+  plugin は、操作に要る ID が 1 つでも欠けていれば何も操作しない。
 - 確かめた: 変数なしで `herdr pane current --current` を呼ぶと、エラーにならず、UI でフォーカス中のペインを返した。
   herdr の中では呼び出し元のペインを指すので、`--current` の意味は起動した環境で変わる。
   plugin は `--current` を使わず、snapshot で決めた ID を明示して渡す。
@@ -29,8 +31,8 @@ Stream Deck の plugin は herdr のペインの外で動くので、herdr が�
 | pane | `pane_id`、`tab_id`、`focused`、`agent`、`agent_status` |
 | layout (tab ごと) | `zoomed`、`focused_pane_id`、ペインの矩形、split の木 |
 
-- 確かめた: tab の `number` は ID から決まる作成の順で、表示の順ではない。並べ替えたタブでは食い違う。
-- 推定: 表示の順は `tabs` の配列の順。PoC で TUI の表示と照らして確かめる。
+- 確かめた: tab の `number` は tab の ID の末尾から決まる番号で、`tabs` の配列の中で番号の順に並んでいない tab がある。
+- 推定: `number` は作成の順で、表示の順ではない。表示の順は `tabs` の配列の順。PoC で TUI の表示と照らして確かめる。
 - 確かめた: `agent_status` は `idle`、`working`、`blocked`、`done`、`unknown` のどれか。終了の保護の判断に使える。
 
 ## API の制約
@@ -42,7 +44,10 @@ Stream Deck の plugin は herdr のペインの外で動くので、herdr が�
 - 確かめた: `pane.zoom` は `toggle`、`on`、`off` を持つ。
 - 確かめた (herdr 同梱の agent 向けの説明): CLI / API の close は、TUI の「最後のペインを閉じる確認」を引き継がない。
   最後のペインやタブを閉じたときの影響は、使い捨ての session で確かめる。
-- 確かめた: `herdr --session <名前>` で、別の server と socket を持つ名前付きの session を作れる。検証はこちらで行い、普段の session は操作しない。
+- 確かめた (help と同梱の説明): `herdr --session <名前>` で名前付きの session を作れる。`herdr session list --json` は session ごとに socket の path を返す。
+- 推定: 名前付きの session は、別の server と socket を持つ。PoC で確かめ、検証はこちらで行う。普段の session は操作しない。
+- 確かめた: `HERDR_SOCKET_PATH` に存在しない socket を指定すると、CLI は `server_not_running` で失敗した。既定の session に切り替えず、directory も作らなかった。
+- 確かめた: socket の path が長すぎると、CLI は接続の前に失敗する (macOS の `sockaddr_un` の上限)。plugin の設定で socket の path を受けるときは、この上限に注意する。
 
 ## 既存の OSS
 
@@ -60,7 +65,8 @@ Stream Deck の plugin は herdr のペインの外で動くので、herdr が�
 ## Stream Deck SDK の前提
 
 - 開発の前提は Node.js 24 以上と Stream Deck 7.1 以上 (公式の getting started)。
-- plugin は Stream Deck が同梱する Node.js で動きます。manifest の `Nodejs.Version` は `"20"` か `"24"` を取ります。
+- 公式の docs の版の表から、plugin は Stream Deck が同梱する Node.js で動くと読めます (推定)。PoC で `process.version` を記録して確かめます。
+- manifest の `Nodejs.Version` は `"20"` か `"24"` を取ります。
 - plugin が切り替えられるプロファイルは、その plugin が同梱したものだけです。この plugin はプロファイルを同梱せず、配置は利用者に任せます。
 - plugin の UUID と各アクションの UUID は、一度決めたら変えません。プロファイルからの参照が壊れるためです。
 
@@ -69,4 +75,6 @@ Stream Deck の plugin は herdr のペインの外で動くので、herdr が�
 - タブの表示の順と、`tabs` の配列の順が一致するか。
 - ペインの巡回の順と、端の折り返しを herdr のキー操作に合わせる方法。
 - 最後のペインやタブを CLI で閉じたときに、上位の tab や workspace が閉じるか。
-- Stream Deck から起動した process で、herdr の実行ファイルと socket を見つけられるか。
+- Stream Deck から起動した process で、herdr の実行ファイルと socket を見つけられるか。そのときの Node.js の版と `PATH`。
+- 名前付きの session が、別の server と socket を持つか。
+- エージェントのいない普通の shell のペインが、`agent_status` で何を返すか。`unknown` なら、終了の保護の条件を見直す。
