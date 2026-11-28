@@ -25,7 +25,7 @@ export class HerdrError extends Error {
 	/** herdr's error code, when herdr reported one as JSON. */
 	readonly code: string | undefined;
 	/**
-	 * True when a command that changes the layout did not report a result.
+	 * True when a command that changes the layout did not report success.
 	 * The change may or may not have happened; callers must not retry it blindly.
 	 */
 	readonly outcomeUnknown: boolean;
@@ -41,6 +41,9 @@ export class HerdrError extends Error {
 
 /** Upper bound for one herdr CLI call. Local socket round trips take milliseconds. */
 const COMMAND_TIMEOUT_MS = 5000;
+
+/** The CLI reports this when nothing listens on the socket, so no request was sent. */
+const SERVER_NOT_RUNNING = "server_not_running";
 
 /**
  * Runs herdr CLI commands against one explicit server socket.
@@ -72,7 +75,13 @@ export class HerdrClient {
 		const result = await this.#invoke(["pane", "split", paneId, "--direction", direction, "--focus"], {
 			mutating: true,
 		});
-		if (!isRecord(result) || !isRecord(result.pane) || typeof result.pane.pane_id !== "string") {
+		// Schema: { type: "pane_info", pane: PaneInfo }
+		if (
+			!isRecord(result) ||
+			result.type !== "pane_info" ||
+			!isRecord(result.pane) ||
+			typeof result.pane.pane_id !== "string"
+		) {
 			throw new HerdrError("invalid-response", "unexpected split result shape", { outcomeUnknown: true });
 		}
 		return result.pane.pane_id;
@@ -81,10 +90,16 @@ export class HerdrClient {
 	/** Toggles zoom of `paneId`. Returns whether the pane is zoomed afterwards. */
 	async toggleZoom(paneId: string): Promise<boolean> {
 		const result = await this.#invoke(["pane", "zoom", paneId, "--toggle"], { mutating: true });
-		if (!isRecord(result) || typeof result.zoomed !== "boolean") {
+		// Schema: { type: "pane_zoom", zoom: PaneZoomResult }
+		if (
+			!isRecord(result) ||
+			result.type !== "pane_zoom" ||
+			!isRecord(result.zoom) ||
+			typeof result.zoom.zoomed !== "boolean"
+		) {
 			throw new HerdrError("invalid-response", "unexpected zoom result shape", { outcomeUnknown: true });
 		}
-		return result.zoomed;
+		return result.zoom.zoomed;
 	}
 
 	async #invoke(args: readonly string[], options: { mutating: boolean }): Promise<unknown> {
@@ -103,13 +118,14 @@ export class HerdrClient {
 				break;
 		}
 		if (outcome.exitCode !== 0) {
-			// herdr reports a rejected request as JSON on stderr; such a request was not applied.
-			// Without that report (a crash, for example) a layout change may have been applied.
+			// herdr prints errors as JSON ({ code, message }) on stderr. The error schema does not say
+			// whether a layout change was applied, so a failed layout change stays unknown unless the
+			// CLI never reached a server.
 			const code = errorCode(outcome.stderr);
 			throw new HerdrError(
 				"command-failed",
 				`${command} exited with ${outcome.exitCode}${code === undefined ? "" : ` (${code})`}`,
-				{ code, outcomeUnknown: code === undefined && options.mutating },
+				{ code, outcomeUnknown: options.mutating && code !== SERVER_NOT_RUNNING },
 			);
 		}
 		const response = parseJson(outcome.stdout);
