@@ -25,6 +25,13 @@ updates:
       interval: "weekly"
     cooldown:
       default-days: 7
+    ignore:
+      # plugin は Stream Deck が同梱する Node.js 24 で動く (manifest の Nodejs.Version)。型も 24 に合わせる。
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # build に使う @rollup/plugin-typescript の対応を確かめてから、別に上げる。
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
     groups:
       minor-and-patch:
         update-types:
