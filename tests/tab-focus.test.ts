@@ -5,6 +5,7 @@ import { HerdrClient } from "../src/herdr/client.ts";
 import type { RunResult, Runner } from "../src/herdr/runner.ts";
 import { OperationRunner } from "../src/operation.ts";
 import { focusAdjacentTab } from "../src/tab-focus.ts";
+import { unusedSocket } from "./fakes.ts";
 
 const settings = { herdrPath: "/opt/homebrew/bin/herdr", socketPath: "/tmp/sd-test/herdr.sock" };
 const loadSettings = async (): Promise<unknown> => settings;
@@ -39,7 +40,7 @@ function scripted(results: RunResult[]): { runner: OperationRunner; calls: (read
 		assert.ok(next !== undefined, `unexpected call: ${args.join(" ")}`);
 		return next;
 	};
-	return { runner: new OperationRunner((target) => new HerdrClient(target, run)), calls };
+	return { runner: new OperationRunner((target) => new HerdrClient(target, run, unusedSocket)), calls };
 }
 
 describe("focusAdjacentTab", () => {

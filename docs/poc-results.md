@@ -24,8 +24,8 @@
 | Stream Deck から起動した process の Node.js と、herdr の見つけ方 | plugin は Stream Deck が同梱する Node.js 24 (v24.22.1) で動いた。herdr と socket は、設定の絶対 path で渡す |
 | 名前付きの session が別の server と socket を持つか | 持つ。`herdr session list --json` の `socket_path` が session ごとに違い、snapshot の中身も別だった |
 | 普通の shell のペインの `agent_status` | エージェントのいないペインは `unknown` を返した (`agent` の field は無い)。終了の保護で `unknown` を拒むと、普通のペインを閉じられない。段階 2 で条件を見直す |
-| タブの表示の順と、`tabs` の配列の順 | 同じ (herdr の source で確かめた)。`number` は位置ではない。[herdr の振る舞い](herdr-behavior.md) |
-| ペインの巡回の順と端の折り返し | snapshot の `panes` の順 (分割の木の深さ優先) で、端で折り返す (source で確かめた)。[herdr の振る舞い](herdr-behavior.md) |
+| タブの表示の順と、`tabs` の配列の順 | 同じ (herdr の source で確かめた)。`number` は位置ではない。段階 2 で、socket の API の `tab.move` で並べ替えたタブの上で、前後のタブのキーが表示の順に動くことを実機で確かめた (PR #19)。[herdr の振る舞い](herdr-behavior.md) |
+| ペインの巡回の順と端の折り返し | snapshot の `panes` の順 (分割の木の深さ優先) で、端で折り返す (source で確かめた)。段階 2 で、左右と上下の分割を組み合わせた 5 つのペインのタブで、plugin の client が同じ順で巡回し、両端で折り返すことを使い捨ての session で確かめた (Issue #17)。[herdr の振る舞い](herdr-behavior.md) |
 | 最後のペインやタブを CLI で閉じたときの影響 | タブの最後のペインを閉じるとタブも、workspace の最後のタブを閉じると workspace も閉じる。確認は出ない (source で確かめた)。[herdr の振る舞い](herdr-behavior.md) |
 
-段階 2 の実装の後に、これらを実機でも確かめる。
+タブとペインの順は、段階 2 の実装の後に実機でも確かめた。close の影響は、close のアクションを作るときに使い捨ての session で確かめる。

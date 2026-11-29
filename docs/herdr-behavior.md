@@ -27,8 +27,8 @@ herdr の「次のタブ」「前のタブ」「ペインの巡回」は、TUI �
   端では折り返します。ペインが 1 つなら同じペインのままです。
 - ペインの順は、分割の木を深さ優先にたどった順 (先に分けた側が先。左から右、上から下) です。作成の順でも、画面の座標の順でも
   ありません (`src/layout.rs`)。`layouts[].panes` も同じ順です。
-- zoom 中にペインのフォーカスを移すと、zoom は保たれたまま、表示が新しいペインに切り替わります (方向の移動の test から推測。
-  巡回そのものの経路は確かめていない)。
+- zoom 中に `pane.focus` でペインのフォーカスを移すと、そのタブの `layouts[].zoomed` は `true` のまま、`focused_pane_id` が
+  新しいペインに変わります (実機)。zoom の表示が新しいペインに切り替わることは、方向の移動の test から推測しています。
 
 plugin が同じ計算をすれば、herdr のキー操作と同じ動きになります。
 
@@ -39,8 +39,13 @@ plugin が同じ計算をすれば、herdr のキー操作と同じ動きにな�
 - ペインを ID で指定してフォーカスする CLI の command はありません。`herdr pane focus` は方向 (`--direction left|right|up|down`)
   の指定が必須で、`--pane` は移動の起点です。
 - socket の API には、ID で指定する `pane.focus` (params は `pane_id`) が schema にあります。TUI の client のペインの巡回もこれを
-  使います。ただし公式の socket API の docs の method の一覧には載っていません。
+  使います。ただし公式の socket API の docs の method の一覧には載っていません。herdr の更新で変わりうるので、plugin を
+  新しい herdr で使う前に、下の応答の形を確かめ直します。
 - socket の API は、Unix domain socket の上の 1 行 1 request の JSON (`{"id", "method", "params"}`) です (公式の docs)。
+- `pane.focus` の応答 (実機)。server は応答の 1 行を送った後に接続を閉じます。
+  - 成功: `{"id", "result": {"type": "pane_info", "pane": PaneInfo}}`。`pane` はフォーカスしたペインで、`focused: true`。
+    `cwd` などの path も入るので、plugin は ID だけを確かめ、log に残しません。
+  - 失敗: `{"id", "error": {"code", "message"}}`。無い ID は `pane_not_found`。
 
 ## close の振る舞い
 

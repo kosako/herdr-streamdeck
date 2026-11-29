@@ -1,6 +1,9 @@
+import { randomUUID } from "node:crypto";
+
 import { isRecord, parseJson } from "./json.ts";
 import type { Runner } from "./runner.ts";
 import { parseSnapshot, type Snapshot } from "./snapshot.ts";
+import type { SocketRequester } from "./socket.ts";
 
 /** Where the herdr CLI is and which server it must talk to. Both are absolute paths. */
 export type HerdrTarget = {
@@ -13,9 +16,11 @@ export type SplitDirection = "right" | "down";
 export type HerdrErrorKind =
 	/** The herdr executable could not be run, or it was stopped by a signal. */
 	| "run-failed"
+	/** The herdr socket could not be reached, or it closed without a usable answer. */
+	| "socket-failed"
 	/** The command did not finish in time. */
 	| "timed-out"
-	/** herdr ran and reported an error (for example `server_not_running`). */
+	/** herdr ran, or its socket answered, and reported an error (for example `server_not_running`). */
 	| "command-failed"
 	/** herdr ran but its output did not have the expected shape. */
 	| "invalid-response";
@@ -48,14 +53,17 @@ const COMMAND_TIMEOUT_MS = 5000;
  * The child environment contains only `HERDR_SOCKET_PATH`, so variables such as
  * `HERDR_PANE_ID` from the plugin's own environment can never redirect a command.
  * Every command names its target pane explicitly; `--current` is never used.
+ * The one operation the CLI cannot do by ID (focusing a pane) goes to the same socket directly.
  */
 export class HerdrClient {
 	readonly #target: HerdrTarget;
 	readonly #run: Runner;
+	readonly #request: SocketRequester;
 
-	constructor(target: HerdrTarget, run: Runner) {
+	constructor(target: HerdrTarget, run: Runner, request: SocketRequester) {
 		this.#target = target;
 		this.#run = run;
+		this.#request = request;
 	}
 
 	async snapshot(): Promise<Snapshot> {
@@ -105,6 +113,48 @@ export class HerdrClient {
 		// Schema: { type: "tab_info", tab: TabInfo }
 		if (!isRecord(result) || result.type !== "tab_info" || !isRecord(result.tab) || result.tab.tab_id !== tabId) {
 			throw new HerdrError("invalid-response", "unexpected tab focus result shape", { outcomeUnknown: true });
+		}
+	}
+
+	/**
+	 * Focuses `paneId` through the socket API's `pane.focus`.
+	 * The CLI's `pane focus` only moves by direction, and `pane.focus` is not in herdr's documented
+	 * method list, so this may need changes when herdr is updated.
+	 */
+	async focusPane(paneId: string): Promise<void> {
+		const id = `herdr-streamdeck:${randomUUID()}`;
+		const outcome = await this.#request(
+			this.#target.socketPath,
+			{ id, method: "pane.focus", params: { pane_id: paneId } },
+			{ timeoutMs: COMMAND_TIMEOUT_MS },
+		);
+		// Every failure is reported as unknown: the request may have reached herdr before it failed.
+		switch (outcome.kind) {
+			case "timed-out":
+				throw new HerdrError("timed-out", "pane.focus timed out", { outcomeUnknown: true });
+			case "failed":
+				throw new HerdrError("socket-failed", `pane.focus: ${outcome.reason}`, { outcomeUnknown: true });
+			case "response":
+				break;
+		}
+		const response = parseJson(outcome.line);
+		if (!isRecord(response) || response.id !== id) {
+			throw new HerdrError("invalid-response", "pane.focus answered with another request ID", {
+				outcomeUnknown: true,
+			});
+		}
+		if (isRecord(response.error)) {
+			// Only the code is kept; herdr's message may carry paths.
+			const code = typeof response.error.code === "string" ? response.error.code : undefined;
+			throw new HerdrError("command-failed", `pane.focus failed${code === undefined ? "" : ` (${code})`}`, {
+				code,
+				outcomeUnknown: true,
+			});
+		}
+		// Schema: { type: "pane_info", pane: PaneInfo }
+		const result = response.result;
+		if (!isRecord(result) || result.type !== "pane_info" || !isRecord(result.pane) || result.pane.pane_id !== paneId) {
+			throw new HerdrError("invalid-response", "unexpected pane focus result shape", { outcomeUnknown: true });
 		}
 	}
 

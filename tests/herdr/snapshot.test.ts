@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { adjacentTab, parseSnapshot, resolveFocusedPane, type Snapshot } from "../../src/herdr/snapshot.ts";
+import { adjacentPane, adjacentTab, parseSnapshot, resolveFocusedPane, type Snapshot } from "../../src/herdr/snapshot.ts";
 
 function snapshotResult(overrides: Record<string, unknown>): unknown {
 	return {
@@ -142,6 +142,16 @@ describe("resolveFocusedPane", () => {
 		});
 	});
 
+	it("refuses when the pane list has the focused pane twice", () => {
+		const panes = [...base.panes, { paneId: "w1:p3", tabId: "w1:t2", workspaceId: "w1" }];
+		assert.deepEqual(resolveFocusedPane({ ...base, panes }), { ok: false, reason: "inconsistent" });
+	});
+
+	it("refuses when another pane of the focused tab claims another workspace", () => {
+		const panes = [...base.panes, { paneId: "w2:p1", tabId: "w1:t2", workspaceId: "w2" }];
+		assert.deepEqual(resolveFocusedPane({ ...base, panes }), { ok: false, reason: "inconsistent" });
+	});
+
 	it("refuses when the focused tab is not in the tab list", () => {
 		assert.deepEqual(resolveFocusedPane({ ...base, tabs: [{ tabId: "w1:t1", workspaceId: "w1" }] }), {
 			ok: false,
@@ -200,5 +210,52 @@ describe("adjacentTab", () => {
 
 	it("throws instead of guessing when the focused tab is not listed", () => {
 		assert.throws(() => adjacentTab(snapshot, on("w2:t9"), "next"));
+	});
+});
+
+describe("adjacentPane", () => {
+	// Snapshot order is the split tree's depth-first order, which differs from ID (creation) order:
+	// p1 was split right into p1 | p4, then p1 was split down into p1 / p2, and p4 down into p4 / p3.
+	const snapshot: Snapshot = {
+		focusedWorkspaceId: "w1",
+		focusedTabId: "w1:t2",
+		focusedPaneId: "w1:p1",
+		tabs: [],
+		panes: [
+			{ paneId: "w1:p9", tabId: "w1:t1", workspaceId: "w1" },
+			{ paneId: "w1:p1", tabId: "w1:t2", workspaceId: "w1" },
+			{ paneId: "w1:p2", tabId: "w1:t2", workspaceId: "w1" },
+			{ paneId: "w1:p4", tabId: "w1:t2", workspaceId: "w1" },
+			{ paneId: "w1:p3", tabId: "w1:t2", workspaceId: "w1" },
+			{ paneId: "w2:p1", tabId: "w2:t1", workspaceId: "w2" },
+		],
+	};
+	const on = (paneId: string) => ({ workspaceId: "w1", tabId: "w1:t2", paneId });
+
+	it("steps through the tab's panes in snapshot order", () => {
+		assert.equal(adjacentPane(snapshot, on("w1:p1"), "next"), "w1:p2");
+		assert.equal(adjacentPane(snapshot, on("w1:p2"), "next"), "w1:p4");
+		assert.equal(adjacentPane(snapshot, on("w1:p4"), "previous"), "w1:p2");
+	});
+
+	it("wraps around at both ends without leaving the tab", () => {
+		assert.equal(adjacentPane(snapshot, on("w1:p3"), "next"), "w1:p1");
+		assert.equal(adjacentPane(snapshot, on("w1:p1"), "previous"), "w1:p3");
+	});
+
+	it("ignores panes that claim the focused tab from another workspace", () => {
+		const mixed: Snapshot = { ...snapshot, panes: [...snapshot.panes, { paneId: "w2:p5", tabId: "w1:t2", workspaceId: "w2" }] };
+		assert.equal(adjacentPane(mixed, on("w1:p3"), "next"), "w1:p1");
+		assert.equal(adjacentPane(mixed, on("w1:p1"), "previous"), "w1:p3");
+	});
+
+	it("returns null when the tab has a single pane", () => {
+		const single: Snapshot = { ...snapshot, panes: [{ paneId: "w1:p1", tabId: "w1:t2", workspaceId: "w1" }] };
+		assert.equal(adjacentPane(single, on("w1:p1"), "next"), null);
+		assert.equal(adjacentPane(single, on("w1:p1"), "previous"), null);
+	});
+
+	it("throws instead of guessing when the focused pane is not listed", () => {
+		assert.throws(() => adjacentPane(snapshot, on("w1:p7"), "next"));
 	});
 });

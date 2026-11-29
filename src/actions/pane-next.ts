@@ -1,0 +1,20 @@
+import { action, SingletonAction, type KeyDownEvent } from "@elgato/streamdeck";
+
+import type { OperationRunner } from "../operation.ts";
+import { focusAdjacentPane } from "../pane-focus.ts";
+import { handlePress } from "./press.ts";
+
+/** Focuses the next pane of the focused herdr tab, wrapping around at the ends. */
+@action({ UUID: "io.github.kosako.herdr-streamdeck.pane.next" })
+export class PaneNext extends SingletonAction {
+	readonly #runner: OperationRunner;
+
+	constructor(runner: OperationRunner) {
+		super();
+		this.#runner = runner;
+	}
+
+	override async onKeyDown(ev: KeyDownEvent): Promise<void> {
+		await handlePress(ev, this.#runner, "pane-next", focusAdjacentPane("next"));
+	}
+}

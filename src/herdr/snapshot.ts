@@ -84,7 +84,8 @@ export function resolveFocusedPane(snapshot: Snapshot): FocusResolution {
 	if (focusedWorkspaceId === null || focusedTabId === null || focusedPaneId === null) {
 		return { ok: false, reason: "no-focus" };
 	}
-	const pane = snapshot.panes.find((candidate) => candidate.paneId === focusedPaneId);
+	const matches = snapshot.panes.filter((candidate) => candidate.paneId === focusedPaneId);
+	const pane = matches.length === 1 ? matches[0] : undefined;
 	if (pane === undefined || pane.tabId !== focusedTabId || pane.workspaceId !== focusedWorkspaceId) {
 		return { ok: false, reason: "inconsistent" };
 	}
@@ -92,10 +93,14 @@ export function resolveFocusedPane(snapshot: Snapshot): FocusResolution {
 	if (tab.length !== 1 || tab[0]?.workspaceId !== focusedWorkspaceId) {
 		return { ok: false, reason: "inconsistent" };
 	}
+	// The pane steps choose among the focused tab's panes, so all of them must be in the focused workspace.
+	if (snapshot.panes.some((candidate) => candidate.tabId === focusedTabId && candidate.workspaceId !== focusedWorkspaceId)) {
+		return { ok: false, reason: "inconsistent" };
+	}
 	return { ok: true, pane: { workspaceId: pane.workspaceId, tabId: pane.tabId, paneId: pane.paneId } };
 }
 
-export type TabStep = "next" | "previous";
+export type Step = "next" | "previous";
 
 /**
  * Chooses the tab that herdr's own next-tab and previous-tab keys would focus: the neighbour of the
@@ -103,19 +108,37 @@ export type TabStep = "next" | "previous";
  * Returns null when the workspace has only the focused tab, so there is nothing to do.
  * `pane` must come from `resolveFocusedPane` on the same snapshot.
  */
-export function adjacentTab(snapshot: Snapshot, pane: FocusedPane, step: TabStep): string | null {
-	const tabs = snapshot.tabs.filter((tab) => tab.workspaceId === pane.workspaceId);
-	const index = tabs.findIndex((tab) => tab.tabId === pane.tabId);
+export function adjacentTab(snapshot: Snapshot, pane: FocusedPane, step: Step): string | null {
+	const tabIds = snapshot.tabs.filter((tab) => tab.workspaceId === pane.workspaceId).map((tab) => tab.tabId);
+	return neighbour(tabIds, pane.tabId, step);
+}
+
+/**
+ * Chooses the pane that herdr's own pane cycling would focus: the neighbour of the focused pane among
+ * the panes of its tab, in snapshot order (a depth-first walk of the split tree), wrapping around.
+ * Returns null when the tab has only the focused pane, so there is nothing to do.
+ * `pane` must come from `resolveFocusedPane` on the same snapshot.
+ */
+export function adjacentPane(snapshot: Snapshot, pane: FocusedPane, step: Step): string | null {
+	const paneIds = snapshot.panes
+		.filter((candidate) => candidate.tabId === pane.tabId && candidate.workspaceId === pane.workspaceId)
+		.map((candidate) => candidate.paneId);
+	return neighbour(paneIds, pane.paneId, step);
+}
+
+/** The item next to `current` in a cyclic list, or null when `current` is the only item. */
+function neighbour(ids: readonly string[], current: string, step: Step): string | null {
+	const index = ids.indexOf(current);
 	if (index === -1) {
-		// resolveFocusedPane has already checked this; never guess a tab if it is broken.
-		throw new Error("the focused tab is not in its workspace's tab list");
+		// resolveFocusedPane has already checked this; never guess a target if it is broken.
+		throw new Error("the focused item is not in its list");
 	}
-	if (tabs.length === 1) {
+	if (ids.length === 1) {
 		return null;
 	}
 	// Adding length - 1 instead of subtracting 1 keeps the index non-negative before the modulo.
-	const offset = step === "next" ? 1 : tabs.length - 1;
-	return tabs[(index + offset) % tabs.length].tabId;
+	const offset = step === "next" ? 1 : ids.length - 1;
+	return ids[(index + offset) % ids.length];
 }
 
 function isNonEmptyString(value: unknown): value is string {
