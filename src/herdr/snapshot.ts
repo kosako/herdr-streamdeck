@@ -126,6 +126,19 @@ export function adjacentPane(snapshot: Snapshot, pane: FocusedPane, step: Step):
 	return neighbour(paneIds, pane.paneId, step);
 }
 
+/**
+ * Whether closing `pane` would also close its workspace: herdr closes a tab with its last pane,
+ * and a workspace with its last tab.
+ * `pane` must come from `resolveFocusedPane` on the same snapshot.
+ */
+export function closeRemovesWorkspace(snapshot: Snapshot, pane: FocusedPane): boolean {
+	const panesInTab = snapshot.panes.filter(
+		(candidate) => candidate.tabId === pane.tabId && candidate.workspaceId === pane.workspaceId,
+	).length;
+	const tabsInWorkspace = snapshot.tabs.filter((tab) => tab.workspaceId === pane.workspaceId).length;
+	return panesInTab === 1 && tabsInWorkspace === 1;
+}
+
 /** The item next to `current` in a cyclic list, or null when `current` is the only item. */
 function neighbour(ids: readonly string[], current: string, step: Step): string | null {
 	const index = ids.indexOf(current);

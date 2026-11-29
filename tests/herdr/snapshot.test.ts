@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { adjacentPane, adjacentTab, parseSnapshot, resolveFocusedPane, type Snapshot } from "../../src/herdr/snapshot.ts";
+import {
+	adjacentPane,
+	adjacentTab,
+	closeRemovesWorkspace,
+	parseSnapshot,
+	resolveFocusedPane,
+	type Snapshot,
+} from "../../src/herdr/snapshot.ts";
 
 function snapshotResult(overrides: Record<string, unknown>): unknown {
 	return {
@@ -257,5 +264,53 @@ describe("adjacentPane", () => {
 
 	it("throws instead of guessing when the focused pane is not listed", () => {
 		assert.throws(() => adjacentPane(snapshot, on("w1:p7"), "next"));
+	});
+});
+
+describe("closeRemovesWorkspace", () => {
+	const pane = { workspaceId: "w1", tabId: "w1:t1", paneId: "w1:p1" };
+	const snapshot = (tabs: [string, string][], panes: [string, string, string][]): Snapshot => ({
+		focusedWorkspaceId: "w1",
+		focusedTabId: "w1:t1",
+		focusedPaneId: "w1:p1",
+		tabs: tabs.map(([tabId, workspaceId]) => ({ tabId, workspaceId })),
+		panes: panes.map(([paneId, tabId, workspaceId]) => ({ paneId, tabId, workspaceId })),
+	});
+
+	it("is true for the only pane of the only tab", () => {
+		// Tabs and panes of another workspace do not keep this one open.
+		const only = snapshot(
+			[
+				["w1:t1", "w1"],
+				["w2:t1", "w2"],
+			],
+			[
+				["w1:p1", "w1:t1", "w1"],
+				["w2:p1", "w2:t1", "w2"],
+			],
+		);
+		assert.equal(closeRemovesWorkspace(only, pane), true);
+	});
+
+	it("is false when the tab has another pane", () => {
+		const two = snapshot([["w1:t1", "w1"]], [
+			["w1:p1", "w1:t1", "w1"],
+			["w1:p2", "w1:t1", "w1"],
+		]);
+		assert.equal(closeRemovesWorkspace(two, pane), false);
+	});
+
+	it("is false for the last pane of a tab when the workspace has another tab", () => {
+		const twoTabs = snapshot(
+			[
+				["w1:t1", "w1"],
+				["w1:t2", "w1"],
+			],
+			[
+				["w1:p1", "w1:t1", "w1"],
+				["w1:p2", "w1:t2", "w1"],
+			],
+		);
+		assert.equal(closeRemovesWorkspace(twoTabs, pane), false);
 	});
 });

@@ -138,6 +138,23 @@
 					"ShowTitle": false
 				}
 			]
+		},
+		{
+			"Name": "Close Pane",
+			"UUID": "io.github.kosako.herdr-streamdeck.pane.close",
+			"Icon": "imgs/actions/pane-close/icon",
+			"Tooltip": "Hold for a second to close the focused herdr pane. Refuses when something runs in it or when its workspace would close.",
+			"PropertyInspectorPath": "ui/settings.html",
+			"Controllers": [
+				"Keypad"
+			],
+			"SupportedInMultiActions": false,
+			"States": [
+				{
+					"Image": "imgs/actions/pane-close/key",
+					"ShowTitle": false
+				}
+			]
 		}
 	],
 	"Category": "herdr",

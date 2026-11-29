@@ -206,6 +206,57 @@ describe("HerdrClient", () => {
 		});
 	});
 
+	describe("processInfo", () => {
+		// herdr 0.9.5 answers `pane process-info` with { type: "pane_process_info", process_info: PaneProcessInfo }.
+		const info = (fields: Record<string, unknown>) => ({
+			type: "pane_process_info",
+			process_info: { pane_id: "w1:p1", foreground_processes: [{ name: "zsh", pid: 30669 }], ...fields },
+		});
+
+		it("reads the shell pid and the foreground process group of the named pane", async () => {
+			const { run, calls } = fakeRunner(ok(info({ shell_pid: 30669, foreground_process_group_id: 30777 })));
+			const state = await new HerdrClient(target, run, unusedSocket).processInfo("w1:p1");
+			assert.deepEqual(state, { shellPid: 30669, foregroundProcessGroupId: 30777 });
+			assert.deepEqual(calls[0]?.args, ["pane", "process-info", "--pane", "w1:p1"]);
+		});
+
+		it("reports unknown IDs as null", async () => {
+			const { run } = fakeRunner(ok(info({ shell_pid: null })));
+			const state = await new HerdrClient(target, run, unusedSocket).processInfo("w1:p1");
+			assert.deepEqual(state, { shellPid: null, foregroundProcessGroupId: null });
+		});
+
+		it("rejects a reply for another pane or with malformed IDs, without an unknown outcome", async () => {
+			for (const reply of [
+				{ type: "pane_process_info", process_info: { pane_id: "w1:p2", shell_pid: 1, foreground_process_group_id: 1 } },
+				info({ shell_pid: -1, foreground_process_group_id: 1 }),
+				info({ shell_pid: 1.5, foreground_process_group_id: 1 }),
+				info({ shell_pid: "1", foreground_process_group_id: 1 }),
+				{ type: "pane_info", process_info: {} },
+			]) {
+				const { run } = fakeRunner(ok(reply));
+				await rejectsWith(new HerdrClient(target, run, unusedSocket).processInfo("w1:p1"), {
+					kind: "invalid-response",
+					outcomeUnknown: false,
+				});
+			}
+		});
+	});
+
+	it("closes the named pane", async () => {
+		const { run, calls } = fakeRunner(ok({ type: "ok" }));
+		await new HerdrClient(target, run, unusedSocket).closePane("w1:p2");
+		assert.deepEqual(calls[0]?.args, ["pane", "close", "w1:p2"]);
+	});
+
+	it("treats an unexpected close reply as an unknown outcome", async () => {
+		const { run } = fakeRunner(ok({ type: "pane_info" }));
+		await rejectsWith(new HerdrClient(target, run, unusedSocket).closePane("w1:p2"), {
+			kind: "invalid-response",
+			outcomeUnknown: true,
+		});
+	});
+
 	it("toggles zoom of the named pane and returns the new state", async () => {
 		const { run, calls } = fakeRunner(ok(zoomResult));
 		const zoomed = await new HerdrClient(target, run, unusedSocket).toggleZoom("w1:p1");

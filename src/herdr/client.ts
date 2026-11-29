@@ -13,6 +13,12 @@ export type HerdrTarget = {
 
 export type SplitDirection = "right" | "down";
 
+/** What runs in the foreground of a pane's terminal. herdr reports either ID as null when it cannot tell. */
+export type ForegroundState = {
+	readonly shellPid: number | null;
+	readonly foregroundProcessGroupId: number | null;
+};
+
 export type HerdrErrorKind =
 	/** The herdr executable could not be run, or it was stopped by a signal. */
 	| "run-failed"
@@ -158,6 +164,39 @@ export class HerdrClient {
 		}
 	}
 
+	/** Reads which process group runs in the foreground of `paneId`. Changes nothing. */
+	async processInfo(paneId: string): Promise<ForegroundState> {
+		const result = await this.#invoke(["pane", "process-info", "--pane", paneId], { mutating: false });
+		// Schema: { type: "pane_process_info", process_info: PaneProcessInfo }. Process names, argv and
+		// cwd are in the reply too; they are not read, so they never reach the log.
+		if (
+			!isRecord(result) ||
+			result.type !== "pane_process_info" ||
+			!isRecord(result.process_info) ||
+			result.process_info.pane_id !== paneId
+		) {
+			throw new HerdrError("invalid-response", "unexpected process info shape", { outcomeUnknown: false });
+		}
+		const shellPid = optionalProcessId(result.process_info.shell_pid);
+		const foregroundProcessGroupId = optionalProcessId(result.process_info.foreground_process_group_id);
+		if (shellPid === undefined || foregroundProcessGroupId === undefined) {
+			throw new HerdrError("invalid-response", "unexpected process ID in process info", { outcomeUnknown: false });
+		}
+		return { shellPid, foregroundProcessGroupId };
+	}
+
+	/**
+	 * Closes `paneId`. herdr asks for no confirmation, and closing the last pane of a tab closes the tab;
+	 * callers decide beforehand whether that is acceptable.
+	 */
+	async closePane(paneId: string): Promise<void> {
+		const result = await this.#invoke(["pane", "close", paneId], { mutating: true });
+		// herdr 0.9.5 answers { type: "ok" } and nothing else.
+		if (!isRecord(result) || result.type !== "ok") {
+			throw new HerdrError("invalid-response", "unexpected pane close result shape", { outcomeUnknown: true });
+		}
+	}
+
 	/** Toggles zoom of `paneId`. Returns whether the pane is zoomed afterwards. */
 	async toggleZoom(paneId: string): Promise<boolean> {
 		const result = await this.#invoke(["pane", "zoom", paneId, "--toggle"], { mutating: true });
@@ -206,6 +245,14 @@ export class HerdrClient {
 		}
 		return response.result;
 	}
+}
+
+/** A process ID in herdr's schema: a non-negative integer, or null (or absent) when unknown. */
+function optionalProcessId(value: unknown): number | null | undefined {
+	if (value === null || value === undefined) {
+		return null;
+	}
+	return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
 }
 
 function errorCode(stderr: string): string | undefined {

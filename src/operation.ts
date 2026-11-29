@@ -3,6 +3,18 @@ import { resolveFocusedPane, type FocusedPane, type Snapshot } from "./herdr/sna
 import { resolveTarget } from "./settings.ts";
 
 /**
+ * Thrown by an operation that decides, from what herdr reports, not to act.
+ * Nothing was changed. The message is a fixed sentence that names the reason; it must not
+ * carry terminal output, process names or paths.
+ */
+export class OperationRefused extends Error {
+	constructor(message: string) {
+		super(message);
+		this.name = "OperationRefused";
+	}
+}
+
+/**
  * Something to do to the pane that has focus in herdr.
  * `snapshot` is the one that `pane` was resolved from, so an operation never reads a second one.
  */
@@ -16,9 +28,10 @@ export type OperationOutcome =
 			 * busy: another operation was still running, so this press was ignored.
 			 * settings: the herdr path or socket path is missing or invalid.
 			 * no-focus / inconsistent: the focused pane could not be determined.
+			 * refused: the operation chose not to act (for example, something runs in the pane to close).
 			 * herdr: the herdr CLI failed; see `outcomeUnknown`.
 			 */
-			readonly reason: "busy" | "settings" | "no-focus" | "inconsistent" | "herdr";
+			readonly reason: "busy" | "settings" | "no-focus" | "inconsistent" | "refused" | "herdr";
 			readonly detail: string;
 			/** True when a layout change may have been applied even though it failed. */
 			readonly outcomeUnknown: boolean;
@@ -77,6 +90,9 @@ export class OperationRunner {
 			await operation(client, focus.pane, snapshot);
 			return { ok: true };
 		} catch (error) {
+			if (error instanceof OperationRefused) {
+				return { ok: false, reason: "refused", detail: error.message, outcomeUnknown: false };
+			}
 			if (error instanceof HerdrError) {
 				return {
 					ok: false,

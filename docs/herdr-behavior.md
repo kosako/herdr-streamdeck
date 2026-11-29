@@ -59,6 +59,18 @@ plugin が同じ計算をすれば、herdr のキー操作と同じ動きにな�
 - `tab.close`: workspace の最後のタブを閉じると、workspace も閉じます (`src/app/api/tabs.rs`)。
 - 最後の workspace も閉じられます。そのときの server の振る舞いは確かめていません。
 - ほかの失敗の code の例: `pane_not_found`、`tab_not_found`、`workspace_not_found`、`tab_close_failed`。
+- `herdr pane close <pane_id>` の結果は `{"type": "ok"}` だけで、ID などは返りません (実機)。タブの最後のペインを閉じると
+  タブも閉じることを、使い捨ての session で確かめました (実機)。無い ID は `pane_not_found` で失敗します (実機)。
+
+## 前面の process (`pane process-info`)
+
+- `herdr pane process-info --pane <pane_id>` は `{"type": "pane_process_info", "process_info": {...}}` を返します。
+  `process_info` には `pane_id`、`shell_pid`、`foreground_process_group_id`、`foreground_processes`、`tty` が入ります。
+  schema で必須なのは `pane_id` だけで、`shell_pid` と `foreground_process_group_id` は null になりえます。
+- 何も動いていない shell では、`foreground_process_group_id` が `shell_pid` と同じでした。`sleep` や Claude Code が前面で動く
+  ペインでは、違う値でした (実機)。plugin の Close Pane は、この一致を「前面で何も動いていない」の条件にします。
+  `&` で裏に回した job は前面に出ないので、この条件では見えません。
+- `foreground_processes` には process の名前、argv、cwd が入ります。plugin はこれを読まず、log にも出しません。
 
 ## エージェントの状態
 
