@@ -51,6 +51,8 @@
   placeholder か `%2F` に書き換える (CI の検査が URL の中も見るため)。
 - AI が書いた commit には、書いた AI の `Co-Authored-By:` trailer を付ける。
 - module の間の import は、`.ts` の拡張子まで書く (node の test が型の除去で TypeScript を直接読むため)。
+- `package.json` の `overrides` で、`@elgato/utils` が使う zod を脆弱性の修正の版 (4.6.6 以上) にしている。`@elgato/utils` は
+  `zod/v4-mini` だけを使い、zod 4 もこの入口を持つ。`@elgato/streamdeck` を上げるときは、この overrides が要るかを見直す。
 
 ## 検査
 
