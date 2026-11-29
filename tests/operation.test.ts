@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import { HerdrClient, type HerdrTarget } from "../src/herdr/client.ts";
 import type { RunResult, Runner } from "../src/herdr/runner.ts";
 import type { FocusedPane } from "../src/herdr/snapshot.ts";
-import { OperationRunner } from "../src/operation.ts";
+import { OperationRefused, OperationRunner } from "../src/operation.ts";
 import { unusedSocket } from "./fakes.ts";
 
 const settings = { herdrPath: "/opt/homebrew/bin/herdr", socketPath: "/tmp/sd-test/herdr.sock" };
@@ -154,6 +154,20 @@ describe("OperationRunner", () => {
 		// Once the first operation has finished, the next press runs.
 		assert.deepEqual(await runner.run(loadSettings, async () => {}), { ok: true });
 		assert.equal(calls.length, 2);
+	});
+
+	it("reports a refusal as an outcome without an unknown change", async () => {
+		const { run } = scriptedRunner([snapshotOutput({})]);
+		const { runner } = runnerWith(run);
+		const outcome = await runner.run(loadSettings, async () => {
+			throw new OperationRefused("something runs in the pane's foreground");
+		});
+		assert.deepEqual(outcome, {
+			ok: false,
+			reason: "refused",
+			detail: "something runs in the pane's foreground",
+			outcomeUnknown: false,
+		});
 	});
 
 	it("frees the runner after an unexpected error and rethrows it", async () => {

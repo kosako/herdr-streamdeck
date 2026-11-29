@@ -3,7 +3,7 @@
 Stream Deck のボタンで、[herdr](https://herdr.dev) のターミナルの layout を操作する plugin です。
 ペインの分割、タブとペインのフォーカスの切り替え、zoom、終了を、それぞれ独立したアクションとして提供します。
 
-今は段階 2 (基本の操作) を作っている途中です。左右と上下の分割、zoom、新規タブ、前後のタブとペインへの移動のアクションが動きます。配布用の package はまだありません。
+今は段階 2 (基本の操作) を作っている途中です。左右と上下の分割、zoom、新規タブ、前後のタブとペインへの移動、保護つきのペインの close のアクションが動きます。配布用の package はまだありません。
 
 ## 範囲
 
@@ -24,7 +24,7 @@ Stream Deck のボタンで、[herdr](https://herdr.dev) のターミナルの l
 | 前のペイン (Previous Pane) | `io.github.kosako.herdr-streamdeck.pane.previous` | 使える |
 | 次のペイン (Next Pane) | `io.github.kosako.herdr-streamdeck.pane.next` | 使える |
 | タブを閉じる (長押しと保護の条件つき) | `tab.close` (予定) | 未実装 |
-| ペインを閉じる (長押しと保護の条件つき) | `pane.close` (予定) | 未実装 |
+| ペインを閉じる (Close Pane、長押しと保護の条件つき) | `io.github.kosako.herdr-streamdeck.pane.close` | 使える |
 
 plugin の UUID は `io.github.kosako.herdr-streamdeck` です。プロファイルはアクションを UUID で参照するので、UUID は変えません。
 
@@ -40,7 +40,15 @@ plugin の UUID は `io.github.kosako.herdr-streamdeck` です。プロファイ
   端では反対の端に戻り、ペインが 1 つなら何もせず、成功として出します。zoom 中なら、zoom を保ったまま移ります。
 - ペインのフォーカスは、CLI に ID で指定する command が無いので、同じ socket の API の `pane.focus` を直接呼びます。
   `pane.focus` は herdr の公式の docs の method の一覧に無いため、herdr の更新で動かなくなることがあります。
-- 変更系の操作 (分割、zoom、タブの作成と切り替え、ペインの切り替え) が失敗したり、時間内に終わらなかったりしたときは、再実行しません。
+- Close Pane は、キーを 1 秒押し続けたときだけ、押し始めにフォーカスしていたペインを閉じます。1 秒より前に離せば何もしません。
+  閉じる直前に読み直し、次のどれかなら閉じずに警告を出します。
+  - フォーカスが別のペインに移った。
+  - ペインの前面で何か (エージェント、エディタ、サーバーなど) が動いている。動いているものを閉じたいときは、先に終了してから押します。
+  - 閉じると workspace まで閉じる (workspace の最後のタブの最後のペイン)。
+  - 読み直しの間にキーを離した。閉じるのは、キーが押されている間だけです。
+  - snapshot のタブとペインの一覧が食い違っている。
+  タブの最後のペインなら、タブごと閉じます。`&` で裏に回した job は見分けられません。
+- 変更系の操作 (分割、zoom、タブの作成と切り替え、ペインの切り替えと close) が失敗したり、時間内に終わらなかったりしたときは、再実行しません。
 
 ## 必要なもの
 
