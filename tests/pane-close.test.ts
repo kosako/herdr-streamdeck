@@ -10,6 +10,7 @@ import { unusedSocket } from "./fakes.ts";
 const settings = { herdrPath: "/opt/homebrew/bin/herdr", socketPath: "/tmp/sd-test/herdr.sock" };
 const loadSettings = async (): Promise<unknown> => settings;
 const target = { workspaceId: "w1", tabId: "w1:t1", paneId: "w1:p1" };
+const held = (): boolean => true;
 
 function ok(result: unknown): RunResult {
 	return { kind: "exited", exitCode: 0, stdout: JSON.stringify({ id: "cli", result }), stderr: "" };
@@ -67,7 +68,7 @@ describe("isShellInForeground", () => {
 describe("closeHeldPane", () => {
 	it("closes the held pane when nothing runs in its foreground, reading the foreground last", async () => {
 		const { runner, calls } = scripted([snapshot({}), processInfo(30669, 30669), ok({ type: "ok" })]);
-		assert.deepEqual(await runner.run(loadSettings, closeHeldPane(target)), { ok: true });
+		assert.deepEqual(await runner.run(loadSettings, closeHeldPane(target, held)), { ok: true });
 		assert.deepEqual(calls, [
 			["api", "snapshot"],
 			["pane", "process-info", "--pane", "w1:p1"],
@@ -81,13 +82,13 @@ describe("closeHeldPane", () => {
 			["w1:p3", "w1:t2"],
 		];
 		const { runner, calls } = scripted([snapshot({ panes }), processInfo(30669, 30669), ok({ type: "ok" })]);
-		assert.deepEqual(await runner.run(loadSettings, closeHeldPane(target)), { ok: true });
+		assert.deepEqual(await runner.run(loadSettings, closeHeldPane(target, held)), { ok: true });
 		assert.equal(calls.length, 3);
 	});
 
 	it("refuses without reading the foreground when focus moved during the hold", async () => {
 		const { runner, calls } = scripted([snapshot({ focusedPane: "w1:p2" })]);
-		const outcome = await runner.run(loadSettings, closeHeldPane(target));
+		const outcome = await runner.run(loadSettings, closeHeldPane(target, held));
 		assert.deepEqual(outcome, {
 			ok: false,
 			reason: "refused",
@@ -99,7 +100,7 @@ describe("closeHeldPane", () => {
 
 	it("refuses to close the last pane of the last tab of a workspace", async () => {
 		const { runner, calls } = scripted([snapshot({ tabs: ["w1:t1"], panes: [["w1:p1", "w1:t1"]] })]);
-		const outcome = await runner.run(loadSettings, closeHeldPane(target));
+		const outcome = await runner.run(loadSettings, closeHeldPane(target, held));
 		assert.equal(!outcome.ok && outcome.reason, "refused");
 		assert.equal(calls.length, 1);
 	});
@@ -107,7 +108,7 @@ describe("closeHeldPane", () => {
 	it("refuses when something runs in the pane's foreground or the foreground is unknown", async () => {
 		for (const info of [processInfo(30695, 30777), processInfo(null, null)]) {
 			const { runner, calls } = scripted([snapshot({}), info]);
-			const outcome = await runner.run(loadSettings, closeHeldPane(target));
+			const outcome = await runner.run(loadSettings, closeHeldPane(target, held));
 			assert.deepEqual(outcome, {
 				ok: false,
 				reason: "refused",
@@ -120,15 +121,43 @@ describe("closeHeldPane", () => {
 
 	it("does not close when the foreground cannot be read", async () => {
 		const { runner, calls } = scripted([snapshot({}), ok({ type: "pane_info" })]);
-		const outcome = await runner.run(loadSettings, closeHeldPane(target));
+		const outcome = await runner.run(loadSettings, closeHeldPane(target, held));
 		assert.equal(!outcome.ok && outcome.reason, "herdr");
 		assert.equal(!outcome.ok && outcome.outcomeUnknown, false);
 		assert.equal(calls.length, 2, "no close");
 	});
 
+	it("refuses when the snapshot's tab and pane lists disagree for the workspace", async () => {
+		// A tab is listed without any pane, so the tab count cannot be trusted.
+		const { runner, calls } = scripted([snapshot({ tabs: ["w1:t1", "w1:t9"], panes: [["w1:p1", "w1:t1"]] })]);
+		const outcome = await runner.run(loadSettings, closeHeldPane(target, held));
+		assert.deepEqual(outcome, {
+			ok: false,
+			reason: "refused",
+			detail: "the snapshot's tab and pane lists disagree",
+			outcomeUnknown: false,
+		});
+		assert.equal(calls.length, 1);
+	});
+
+	it("refuses when the key is no longer held after the foreground was read", async () => {
+		const { runner, calls } = scripted([snapshot({}), processInfo(30669, 30669)]);
+		const outcome = await runner.run(
+			loadSettings,
+			closeHeldPane(target, () => false),
+		);
+		assert.deepEqual(outcome, {
+			ok: false,
+			reason: "refused",
+			detail: "the key was released before the pane was closed",
+			outcomeUnknown: false,
+		});
+		assert.equal(calls.length, 2, "no close");
+	});
+
 	it("reports a timed-out close as an unknown outcome and does not retry it", async () => {
 		const { runner, calls } = scripted([snapshot({}), processInfo(30669, 30669), { kind: "timed-out" }]);
-		const outcome = await runner.run(loadSettings, closeHeldPane(target));
+		const outcome = await runner.run(loadSettings, closeHeldPane(target, held));
 		assert.equal(!outcome.ok && outcome.reason, "herdr");
 		assert.equal(!outcome.ok && outcome.outcomeUnknown, true);
 		assert.equal(calls.length, 3);

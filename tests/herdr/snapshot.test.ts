@@ -300,6 +300,31 @@ describe("closeRemovesWorkspace", () => {
 		assert.equal(closeRemovesWorkspace(two, pane), false);
 	});
 
+	it("is null when the workspace's tab list and pane list disagree", () => {
+		// An extra tab without panes would make the last pane look closable.
+		const tabWithoutPanes = snapshot(
+			[
+				["w1:t1", "w1"],
+				["w1:t2", "w1"],
+			],
+			[["w1:p1", "w1:t1", "w1"]],
+		);
+		assert.equal(closeRemovesWorkspace(tabWithoutPanes, pane), null);
+		const unlistedTab = snapshot([["w1:t1", "w1"]], [
+			["w1:p1", "w1:t1", "w1"],
+			["w1:p2", "w1:t2", "w1"],
+		]);
+		assert.equal(closeRemovesWorkspace(unlistedTab, pane), null);
+		const listedTwice = snapshot(
+			[
+				["w1:t1", "w1"],
+				["w1:t1", "w1"],
+			],
+			[["w1:p1", "w1:t1", "w1"]],
+		);
+		assert.equal(closeRemovesWorkspace(listedTwice, pane), null);
+	});
+
 	it("is false for the last pane of a tab when the workspace has another tab", () => {
 		const twoTabs = snapshot(
 			[

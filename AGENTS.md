@@ -35,7 +35,8 @@
 - 変更系の command の結果が分からないとき (timeout など) は、再実行しない。
 - 閉じる操作 (close) は、キーを 1 秒押し続けたときだけ行い、閉じる直前に snapshot と前面の process を読み直す。
   フォーカスが変わった、前面で何かが動いている (`pane process-info` の前面の process group の ID が shell の pid と違う、
-  または分からない)、workspace まで閉じる、のどれかなら閉じない。close の判断に `agent_status` は使わない。
+  または分からない)、workspace まで閉じる、タブとペインの一覧が食い違う、close を送る前にキーが離された、のどれかなら
+  閉じない。close の判断に `agent_status` は使わない。
 - 開発中の確認は、使い捨ての名前付き session で行う。利用者が普段使う session に変更系の command を送らない。
 
 ## Stream Deck の plugin

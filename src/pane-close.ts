@@ -22,19 +22,27 @@ function samePane(a: FocusedPane, b: FocusedPane): boolean {
 
 /**
  * Closes the pane that had focus when the key went down (`target`), after checking again just
- * before closing: focus must still be on it, closing it must not close its workspace, and nothing
- * may run in its foreground. The foreground is read last, right before the close.
+ * before closing: focus must still be on it, closing it must not close its workspace, nothing may
+ * run in its foreground, and the key must still be down (`isHeld`). The foreground is read last,
+ * and the key is checked after it, right before the close.
  */
-export function closeHeldPane(target: FocusedPane): PaneOperation {
+export function closeHeldPane(target: FocusedPane, isHeld: () => boolean): PaneOperation {
 	return async (client, pane, snapshot) => {
 		if (!samePane(pane, target)) {
 			throw new OperationRefused("focus moved to another pane during the hold");
 		}
-		if (closeRemovesWorkspace(snapshot, pane)) {
+		const removesWorkspace = closeRemovesWorkspace(snapshot, pane);
+		if (removesWorkspace === null) {
+			throw new OperationRefused("the snapshot's tab and pane lists disagree");
+		}
+		if (removesWorkspace) {
 			throw new OperationRefused("closing the last pane of the last tab would close the workspace");
 		}
 		if (!isShellInForeground(await client.processInfo(pane.paneId))) {
 			throw new OperationRefused("something runs in the pane's foreground");
+		}
+		if (!isHeld()) {
+			throw new OperationRefused("the key was released before the pane was closed");
 		}
 		await client.closePane(pane.paneId);
 	};

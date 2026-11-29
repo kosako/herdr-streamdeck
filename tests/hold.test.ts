@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import { HerdrClient } from "../src/herdr/client.ts";
 import type { RunResult, Runner } from "../src/herdr/runner.ts";
 import type { FocusedPane } from "../src/herdr/snapshot.ts";
-import { HOLD_MS, HoldGate, type Schedule } from "../src/hold.ts";
+import { HOLD_MS, HoldGate, type HeldOperation, type Schedule } from "../src/hold.ts";
 import { OperationRunner, type OperationOutcome, type PaneOperation } from "../src/operation.ts";
 import { unusedSocket } from "./fakes.ts";
 
@@ -53,16 +53,20 @@ function manualTimers() {
 	return { schedule, timers };
 }
 
-/** An operation that records the target it was built for, and the pane it ran on. */
-function recording() {
-	const ran: { target: FocusedPane; pane: FocusedPane }[] = [];
-	const operation = (target: FocusedPane): PaneOperation => async (_client, pane) => {
-		ran.push({ target, pane });
+/**
+ * An operation that records the target it was built for, the pane it ran on, and whether the key
+ * was still held at its end. It waits for `gate` first, standing in for herdr reads before a close.
+ */
+function recording(gate: Promise<void> = Promise.resolve()) {
+	const ran: { target: FocusedPane; pane: FocusedPane; held: boolean }[] = [];
+	const operation: HeldOperation = (target, isHeld): PaneOperation => async (_client, pane) => {
+		await gate;
+		ran.push({ target, pane, held: isHeld() });
 	};
 	return { operation, ran };
 }
 
-function setup(results: (RunResult | Promise<RunResult>)[], operation?: (target: FocusedPane) => PaneOperation) {
+function setup(results: (RunResult | Promise<RunResult>)[], operation?: HeldOperation) {
 	const { runner, calls } = cli(results);
 	const timers = manualTimers();
 	const record = recording();
@@ -88,9 +92,9 @@ describe("HoldGate", () => {
 		assert.equal(t.timers.length, 1);
 		assert.equal(t.timers[0]?.ms, 1000);
 		await t.timers[0]?.callback();
-		assert.deepEqual(t.ran, [{ target: p1, pane: p1 }]);
+		assert.deepEqual(t.ran, [{ target: p1, pane: p1, held: true }]);
 		assert.deepEqual(t.reports, [{ ok: true }]);
-		// Releasing after the hold fired changes nothing.
+		// Releasing after the operation ended changes nothing.
 		t.gate.release("key-1");
 		assert.deepEqual(t.reports, [{ ok: true }]);
 	});
@@ -177,6 +181,56 @@ describe("HoldGate", () => {
 			{ ok: false, reason: "refused", detail: "another operation was running", outcomeUnknown: false },
 		]);
 		assert.deepEqual(t.ran, []);
+		release();
+		await other;
+	});
+
+	it("tells the operation that the key was released while it was reading herdr", async () => {
+		let open: () => void = () => {};
+		const gate = new Promise<void>((resolve) => {
+			open = resolve;
+		});
+		const record = recording(gate);
+		const t = setup([snapshot(), snapshot()], record.operation);
+		await t.gate.press("key-1", t.report);
+		const firing = t.timers[0]?.callback();
+		t.gate.release("key-1");
+		open();
+		await firing;
+		assert.deepEqual(record.ran, [{ target: p1, pane: p1, held: false }]);
+	});
+
+	it("tells the operation that the key was pressed again while it was reading herdr", async () => {
+		let open: () => void = () => {};
+		const gate = new Promise<void>((resolve) => {
+			open = resolve;
+		});
+		const record = recording(gate);
+		const t = setup([snapshot(), snapshot()], record.operation);
+		await t.gate.press("key-1", t.report);
+		const firing = t.timers[0]?.callback();
+		// The new press finds the runner busy with the first one and reports it.
+		await t.gate.press("key-1", t.report);
+		open();
+		await firing;
+		assert.deepEqual(record.ran, [{ target: p1, pane: p1, held: false }]);
+		assert.deepEqual(t.reports[0], { ok: false, reason: "refused", detail: "another operation was running", outcomeUnknown: false });
+	});
+
+	it("reports a key down that the runner dropped because another operation was running", async () => {
+		const t = setup([snapshot()]);
+		let release: () => void = () => {};
+		const blocked = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		const other = t.runner.run(loadSettings, async () => {
+			await blocked;
+		});
+		await t.gate.press("key-1", t.report);
+		assert.deepEqual(t.reports, [
+			{ ok: false, reason: "refused", detail: "another operation was running", outcomeUnknown: false },
+		]);
+		assert.equal(t.timers[0]?.cancelled, true);
 		release();
 		await other;
 	});

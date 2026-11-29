@@ -20,6 +20,13 @@ export type HoldOptions = {
 /** Shows the result of one press on its key. */
 export type Report = (outcome: OperationOutcome) => Promise<void>;
 
+/**
+ * Builds the operation for a hold that has reached its time. `target` is the pane that had focus
+ * when the key went down. `isHeld` tells whether the key is still down; the operation must check it
+ * right before it changes anything.
+ */
+export type HeldOperation = (target: FocusedPane, isHeld: () => boolean) => PaneOperation;
+
 type Press = {
 	readonly id: number;
 	readonly cancel: () => void;
@@ -27,22 +34,25 @@ type Press = {
 	target: FocusedPane | undefined;
 };
 
+const BUSY = "another operation was running";
+
 /**
  * Runs an operation only when a key stays down for the whole hold time, for actions that close things.
  *
  * When the key goes down, the focused pane is read and kept as the target (no feedback on success).
- * When the hold time is reached with the key still down, `operation(target)` runs through the shared
+ * When the hold time is reached with the key still down, the operation runs through the shared
  * runner, which reads herdr again; the operation must check that the target still has focus.
- * Releasing the key, pressing it again, or the key disappearing cancels a hold that has not fired.
+ * The press stays registered until the operation ends: releasing the key, pressing it again, or the
+ * key disappearing at any point before the operation changes something cancels it.
  * Every press has its own ID, so a late answer or timer from an earlier press never acts.
  */
 export class HoldGate {
 	readonly #options: HoldOptions;
-	readonly #operation: (target: FocusedPane) => PaneOperation;
+	readonly #operation: HeldOperation;
 	readonly #presses = new Map<string, Press>();
 	#nextId = 0;
 
-	constructor(options: HoldOptions, operation: (target: FocusedPane) => PaneOperation) {
+	constructor(options: HoldOptions, operation: HeldOperation) {
 		this.#options = options;
 		this.#operation = operation;
 	}
@@ -72,13 +82,18 @@ export class HoldGate {
 		}
 		if (!outcome.ok || target === undefined) {
 			this.#forget(keyId, id);
-			await report(outcome.ok ? refused("the focused pane could not be read") : outcome);
+			if (outcome.ok) {
+				await report(refused("the focused pane could not be read"));
+			} else {
+				// A dropped press must not look like nothing happened: the user meant to close something.
+				await report(outcome.reason === "busy" ? refused(BUSY) : outcome);
+			}
 			return;
 		}
 		press.target = target;
 	}
 
-	/** The key `keyId` went up or disappeared. Cancels its hold unless it has already fired. */
+	/** The key `keyId` went up or disappeared. Cancels its hold, unless its operation has already acted. */
 	release(keyId: string): void {
 		const press = this.#presses.get(keyId);
 		if (press !== undefined) {
@@ -99,17 +114,23 @@ export class HoldGate {
 		if (press?.id !== id) {
 			return;
 		}
-		// From here the press has fired: releasing the key no longer changes anything.
-		this.#presses.delete(keyId);
 		try {
 			if (press.target === undefined) {
+				this.#forget(keyId, id);
 				await report(refused("the focused pane was not read before the hold ended"));
 				return;
 			}
-			const outcome = await this.#options.runner.run(this.#options.loadSettings, this.#operation(press.target));
+			// The press stays registered while the operation reads herdr, so a release still cancels it.
+			const isHeld = (): boolean => this.#presses.get(keyId)?.id === id;
+			const outcome = await this.#options.runner.run(
+				this.#options.loadSettings,
+				this.#operation(press.target, isHeld),
+			);
+			this.#forget(keyId, id);
 			// A dropped hold must not look like a silent success: the user held the key for a reason.
-			await report(!outcome.ok && outcome.reason === "busy" ? refused("another operation was running") : outcome);
+			await report(!outcome.ok && outcome.reason === "busy" ? refused(BUSY) : outcome);
 		} catch (error) {
+			this.#forget(keyId, id);
 			this.#options.onError(error);
 		}
 	}
