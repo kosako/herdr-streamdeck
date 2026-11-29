@@ -129,7 +129,7 @@ export function adjacentPane(snapshot: Snapshot, pane: FocusedPane, step: Step):
 /**
  * Whether closing `pane` would also close its workspace: herdr closes a tab with its last pane,
  * and a workspace with its last tab.
- * Returns null when the workspace's tab list and pane list disagree (see `workspaceTabs`), because
+ * Returns null when the snapshot's tab list and pane list disagree (see `workspaceTabs`), because
  * the counts cannot be trusted then.
  * `pane` must come from `resolveFocusedPane` on the same snapshot.
  */
@@ -150,7 +150,7 @@ export type TabClose = {
 
 /**
  * What closing the tab of `pane` would close.
- * Returns null when the workspace's tab list and pane list disagree (see `workspaceTabs`), because
+ * Returns null when the snapshot's tab list and pane list disagree (see `workspaceTabs`), because
  * the pane list and the tab count cannot be trusted then.
  * `pane` must come from `resolveFocusedPane` on the same snapshot.
  */
@@ -165,33 +165,35 @@ export function tabClose(snapshot: Snapshot, pane: FocusedPane): TabClose | null
 
 /**
  * The tabs of `workspaceId` with the IDs of their panes, both in snapshot order.
- * Returns null when the two lists disagree: a tab listed twice, a tab with no panes, a pane of a
- * tab that is not listed, or a pane listed twice.
+ * Returns null when the lists disagree: a tab or a pane listed twice anywhere in the snapshot (even
+ * under another workspace), a tab of the workspace with no panes, or a pane of the workspace whose
+ * tab is not listed in it.
  */
 function workspaceTabs(snapshot: Snapshot, workspaceId: string): ReadonlyMap<string, readonly string[]> | null {
+	if (!allUnique(snapshot.tabs.map((tab) => tab.tabId)) || !allUnique(snapshot.panes.map((pane) => pane.paneId))) {
+		return null;
+	}
 	const tabs = new Map<string, string[]>();
 	for (const tab of snapshot.tabs) {
-		if (tab.workspaceId !== workspaceId) {
-			continue;
+		if (tab.workspaceId === workspaceId) {
+			tabs.set(tab.tabId, []);
 		}
-		if (tabs.has(tab.tabId)) {
-			return null;
-		}
-		tabs.set(tab.tabId, []);
 	}
-	const seen = new Set<string>();
 	for (const pane of snapshot.panes) {
 		if (pane.workspaceId !== workspaceId) {
 			continue;
 		}
 		const paneIds = tabs.get(pane.tabId);
-		if (paneIds === undefined || seen.has(pane.paneId)) {
+		if (paneIds === undefined) {
 			return null;
 		}
-		seen.add(pane.paneId);
 		paneIds.push(pane.paneId);
 	}
 	return [...tabs.values()].some((paneIds) => paneIds.length === 0) ? null : tabs;
+}
+
+function allUnique(ids: readonly string[]): boolean {
+	return new Set(ids).size === ids.length;
 }
 
 /** The item next to `current` in a cyclic list, or null when `current` is the only item. */

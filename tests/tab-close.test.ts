@@ -135,6 +135,17 @@ describe("closeHeldTab", () => {
 		assert.equal(calls.length, 1);
 	});
 
+	it("refuses when a pane of the tab is listed again under another workspace", async () => {
+		const result = snapshot({});
+		const parsed = JSON.parse(result.kind === "exited" ? result.stdout : "{}");
+		parsed.result.snapshot.tabs.push({ tab_id: "w2:t1", workspace_id: "w2" });
+		parsed.result.snapshot.panes.push({ pane_id: "w1:p2", tab_id: "w2:t1", workspace_id: "w2" });
+		const { runner, calls } = scripted([{ kind: "exited", exitCode: 0, stdout: JSON.stringify(parsed), stderr: "" }]);
+		const outcome = await runner.run(loadSettings, closeHeldTab(target, held));
+		assert.deepEqual(outcome, refused("the snapshot's tab and pane lists disagree"));
+		assert.equal(calls.length, 1);
+	});
+
 	it("refuses when the key is no longer held after the foregrounds were read", async () => {
 		const { runner, calls } = scripted([snapshot({}), idle("w1:p1"), idle("w1:p2")]);
 		const outcome = await runner.run(
