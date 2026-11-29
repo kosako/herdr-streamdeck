@@ -93,6 +93,10 @@ export function resolveFocusedPane(snapshot: Snapshot): FocusResolution {
 	if (tab.length !== 1 || tab[0]?.workspaceId !== focusedWorkspaceId) {
 		return { ok: false, reason: "inconsistent" };
 	}
+	// The pane steps choose among the focused tab's panes, so all of them must be in the focused workspace.
+	if (snapshot.panes.some((candidate) => candidate.tabId === focusedTabId && candidate.workspaceId !== focusedWorkspaceId)) {
+		return { ok: false, reason: "inconsistent" };
+	}
 	return { ok: true, pane: { workspaceId: pane.workspaceId, tabId: pane.tabId, paneId: pane.paneId } };
 }
 
@@ -116,7 +120,9 @@ export function adjacentTab(snapshot: Snapshot, pane: FocusedPane, step: Step): 
  * `pane` must come from `resolveFocusedPane` on the same snapshot.
  */
 export function adjacentPane(snapshot: Snapshot, pane: FocusedPane, step: Step): string | null {
-	const paneIds = snapshot.panes.filter((candidate) => candidate.tabId === pane.tabId).map((candidate) => candidate.paneId);
+	const paneIds = snapshot.panes
+		.filter((candidate) => candidate.tabId === pane.tabId && candidate.workspaceId === pane.workspaceId)
+		.map((candidate) => candidate.paneId);
 	return neighbour(paneIds, pane.paneId, step);
 }
 

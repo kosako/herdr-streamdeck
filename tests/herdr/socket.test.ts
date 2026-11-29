@@ -119,22 +119,28 @@ describe("netSocketRequester", () => {
 	});
 
 	it("times out when the server keeps sending bytes without a newline", async () => {
+		let sending = false;
 		await withServer(
 			(connection) => {
-				// Bounded, so that a broken deadline makes this test fail instead of hang.
+				sending = true;
+				connection.write("x");
 				const timer = setInterval(() => connection.write("x"), 10);
-				const stop = setTimeout(() => clearInterval(timer), 1500);
+				// Bounded, so that a broken deadline makes this test fail instead of hang.
+				const stop = setTimeout(() => {
+					sending = false;
+					clearInterval(timer);
+				}, 1500);
 				connection.on("close", () => {
 					clearInterval(timer);
 					clearTimeout(stop);
 				});
 			},
 			async (server) => {
-				const started = Date.now();
 				const result = await netSocketRequester(server.path, request, { timeoutMs: 100 });
 				assert.deepEqual(result, { kind: "timed-out" });
-				// An idle timer would only fire after the bytes stop; the deadline fires on time.
-				assert.ok(Date.now() - started < 1000, "the deadline covers the whole request");
+				// The 100 ms deadline expires before the server's 1500 ms stop timer, whatever the timing.
+				// An idle timer would only fire after the bytes stop.
+				assert.ok(sending, "timed out while the server was still sending");
 			},
 		);
 	});

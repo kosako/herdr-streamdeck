@@ -147,6 +147,11 @@ describe("resolveFocusedPane", () => {
 		assert.deepEqual(resolveFocusedPane({ ...base, panes }), { ok: false, reason: "inconsistent" });
 	});
 
+	it("refuses when another pane of the focused tab claims another workspace", () => {
+		const panes = [...base.panes, { paneId: "w2:p1", tabId: "w1:t2", workspaceId: "w2" }];
+		assert.deepEqual(resolveFocusedPane({ ...base, panes }), { ok: false, reason: "inconsistent" });
+	});
+
 	it("refuses when the focused tab is not in the tab list", () => {
 		assert.deepEqual(resolveFocusedPane({ ...base, tabs: [{ tabId: "w1:t1", workspaceId: "w1" }] }), {
 			ok: false,
@@ -236,6 +241,12 @@ describe("adjacentPane", () => {
 	it("wraps around at both ends without leaving the tab", () => {
 		assert.equal(adjacentPane(snapshot, on("w1:p3"), "next"), "w1:p1");
 		assert.equal(adjacentPane(snapshot, on("w1:p1"), "previous"), "w1:p3");
+	});
+
+	it("ignores panes that claim the focused tab from another workspace", () => {
+		const mixed: Snapshot = { ...snapshot, panes: [...snapshot.panes, { paneId: "w2:p5", tabId: "w1:t2", workspaceId: "w2" }] };
+		assert.equal(adjacentPane(mixed, on("w1:p3"), "next"), "w1:p1");
+		assert.equal(adjacentPane(mixed, on("w1:p1"), "previous"), "w1:p3");
 	});
 
 	it("returns null when the tab has a single pane", () => {
