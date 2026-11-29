@@ -26,6 +26,6 @@
 | 普通の shell のペインの `agent_status` | エージェントのいないペインは `unknown` を返した (`agent` の field は無い)。終了の保護で `unknown` を拒むと、普通のペインを閉じられない。段階 2 で条件を見直す |
 | タブの表示の順と、`tabs` の配列の順 | 同じ (herdr の source で確かめた)。`number` は位置ではない。段階 2 で、socket の API の `tab.move` で並べ替えたタブの上で、前後のタブのキーが表示の順に動くことを実機で確かめた (PR #19)。[herdr の振る舞い](herdr-behavior.md) |
 | ペインの巡回の順と端の折り返し | snapshot の `panes` の順 (分割の木の深さ優先) で、端で折り返す (source で確かめた)。段階 2 で、左右と上下の分割を組み合わせた 5 つのペインのタブで、plugin の client が同じ順で巡回し、両端で折り返すことを使い捨ての session で確かめた (Issue #17)。[herdr の振る舞い](herdr-behavior.md) |
-| 最後のペインやタブを CLI で閉じたときの影響 | タブの最後のペインを閉じるとタブも、workspace の最後のタブを閉じると workspace も閉じる。確認は出ない (source で確かめた)。段階 2 で、使い捨ての session で CLI からタブの最後のペインを閉じ、タブも閉じることを確かめた (Issue #23)。[herdr の振る舞い](herdr-behavior.md) |
+| 最後のペインやタブを CLI で閉じたときの影響 | タブの最後のペインを閉じるとタブも、workspace の最後のタブを閉じると workspace も閉じる。確認は出ない (source で確かめた)。段階 2 で、使い捨ての session で CLI からタブの最後のペインを閉じ、タブも閉じることを確かめた (Issue #23)。CLI からタブを閉じると、そのペインもまとめて閉じた (Issue #24)。[herdr の振る舞い](herdr-behavior.md) |
 
 タブとペインの順は、段階 2 の実装の後に実機でも確かめた。close の影響は、タブの最後のペインの場合を確かめた。workspace まで閉じる場合は、plugin が拒むので確かめていない。

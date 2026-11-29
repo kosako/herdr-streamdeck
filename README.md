@@ -3,7 +3,7 @@
 Stream Deck のボタンで、[herdr](https://herdr.dev) のターミナルの layout を操作する plugin です。
 ペインの分割、タブとペインのフォーカスの切り替え、zoom、終了を、それぞれ独立したアクションとして提供します。
 
-今は段階 2 (基本の操作) を作っている途中です。左右と上下の分割、zoom、新規タブ、前後のタブとペインへの移動、保護つきのペインの close のアクションが動きます。配布用の package はまだありません。
+今は段階 2 (基本の操作) を作っている途中です。左右と上下の分割、zoom、新規タブ、前後のタブとペインへの移動、保護つきのペインとタブの close のアクションが動きます。配布用の package はまだありません。
 
 ## 範囲
 
@@ -23,7 +23,7 @@ Stream Deck のボタンで、[herdr](https://herdr.dev) のターミナルの l
 | 次のタブ (Next Tab) | `io.github.kosako.herdr-streamdeck.tab.next` | 使える |
 | 前のペイン (Previous Pane) | `io.github.kosako.herdr-streamdeck.pane.previous` | 使える |
 | 次のペイン (Next Pane) | `io.github.kosako.herdr-streamdeck.pane.next` | 使える |
-| タブを閉じる (長押しと保護の条件つき) | `tab.close` (予定) | 未実装 |
+| タブを閉じる (Close Tab、長押しと保護の条件つき) | `io.github.kosako.herdr-streamdeck.tab.close` | 使える |
 | ペインを閉じる (Close Pane、長押しと保護の条件つき) | `io.github.kosako.herdr-streamdeck.pane.close` | 使える |
 
 plugin の UUID は `io.github.kosako.herdr-streamdeck` です。プロファイルはアクションを UUID で参照するので、UUID は変えません。
@@ -33,7 +33,7 @@ plugin の UUID は `io.github.kosako.herdr-streamdeck` です。プロファイ
 - キーを押すたびに `herdr api snapshot` を読み、herdr の UI でフォーカス中のペイン、タブ、workspace を ID で特定して操作します。
   snapshot の中で、フォーカス中の ID がペインやタブの一覧と食い違うときは、何もしません。
 - 操作するのは、設定した socket の 1 つの herdr server だけです。別の session に切り替えたり、server を起動したりしません。
-- 操作の結果は、キーに緑のチェック (成功) か警告 (失敗) で出ます。失敗の理由は plugin の log に残ります。
+- 操作の結果は、キーに緑のチェック (成功) か警告 (失敗) で出ます。herdr の画面には出ません。失敗の理由は plugin の log に残ります。
 - 操作の途中で押したキーは捨てます。連打しても、ペインは押した回数より多くはできません。
 - 前後のタブは、herdr のキー操作と同じ順 (タブの表示の順) で動き、端では反対の端に戻ります。タブが 1 つなら何もせず、成功として出します。
 - 前後のペインは、herdr のペインの巡回と同じ順 (分割の木を深さ優先にたどった順) で、フォーカス中のタブの中を動きます。
@@ -48,7 +48,14 @@ plugin の UUID は `io.github.kosako.herdr-streamdeck` です。プロファイ
   - 読み直しの間にキーを離した。閉じるのは、キーが押されている間だけです。
   - snapshot のタブとペインの一覧が食い違っている。
   タブの最後のペインなら、タブごと閉じます。`&` で裏に回した job は見分けられません。
-- 変更系の操作 (分割、zoom、タブの作成と切り替え、ペインの切り替えと close) が失敗したり、時間内に終わらなかったりしたときは、再実行しません。
+- Close Tab は、キーを 1 秒押し続けたときだけ、押し始めにフォーカスしていたタブを、そのすべてのペインごと閉じます。
+  押し方は Close Pane と同じで、閉じる直前に読み直し、次のどれかなら閉じずに警告を出します。
+  - フォーカスが別のタブに移った。同じタブの中で別のペインに移っただけなら、閉じます。
+  - タブのどれかのペインの前面で何かが動いている。
+  - workspace の最後のタブ (閉じると workspace まで閉じる)。
+  - 読み直しの間にキーを離した。
+  - snapshot のタブとペインの一覧が食い違っている。
+- 変更系の操作 (分割、zoom、タブとペインの切り替えと close、タブの作成) が失敗したり、時間内に終わらなかったりしたときは、再実行しません。
 
 ## 必要なもの
 

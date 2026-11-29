@@ -257,6 +257,20 @@ describe("HerdrClient", () => {
 		});
 	});
 
+	it("closes the named tab", async () => {
+		const { run, calls } = fakeRunner(ok({ type: "ok" }));
+		await new HerdrClient(target, run, unusedSocket).closeTab("w1:t2");
+		assert.deepEqual(calls[0]?.args, ["tab", "close", "w1:t2"]);
+	});
+
+	it("treats an unexpected tab close reply as an unknown outcome", async () => {
+		const { run } = fakeRunner(ok({ type: "tab_info" }));
+		await rejectsWith(new HerdrClient(target, run, unusedSocket).closeTab("w1:t2"), {
+			kind: "invalid-response",
+			outcomeUnknown: true,
+		});
+	});
+
 	it("toggles zoom of the named pane and returns the new state", async () => {
 		const { run, calls } = fakeRunner(ok(zoomResult));
 		const zoomed = await new HerdrClient(target, run, unusedSocket).toggleZoom("w1:p1");

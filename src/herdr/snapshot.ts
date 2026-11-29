@@ -129,26 +129,69 @@ export function adjacentPane(snapshot: Snapshot, pane: FocusedPane, step: Step):
 /**
  * Whether closing `pane` would also close its workspace: herdr closes a tab with its last pane,
  * and a workspace with its last tab.
- * Returns null when the workspace's tab list and pane list disagree (a tab listed twice, a tab with
- * no panes, or panes of a tab that is not listed), because the tab count cannot be trusted then.
+ * Returns null when the workspace's tab list and pane list disagree (see `workspaceTabs`), because
+ * the counts cannot be trusted then.
  * `pane` must come from `resolveFocusedPane` on the same snapshot.
  */
 export function closeRemovesWorkspace(snapshot: Snapshot, pane: FocusedPane): boolean | null {
-	const tabIds = snapshot.tabs.filter((tab) => tab.workspaceId === pane.workspaceId).map((tab) => tab.tabId);
-	const paneTabIds = snapshot.panes
-		.filter((candidate) => candidate.workspaceId === pane.workspaceId)
-		.map((candidate) => candidate.tabId);
-	const listedTabs = new Set(tabIds);
-	const tabsWithPanes = new Set(paneTabIds);
-	if (
-		listedTabs.size !== tabIds.length ||
-		tabsWithPanes.size !== listedTabs.size ||
-		[...tabsWithPanes].some((tabId) => !listedTabs.has(tabId))
-	) {
+	const tabs = workspaceTabs(snapshot, pane.workspaceId);
+	if (tabs === null) {
 		return null;
 	}
-	const panesInTab = paneTabIds.filter((tabId) => tabId === pane.tabId).length;
-	return panesInTab === 1 && tabIds.length === 1;
+	return tabs.size === 1 && tabs.get(pane.tabId)?.length === 1;
+}
+
+export type TabClose = {
+	/** The panes that closing the tab closes, in the tab's pane order. */
+	readonly paneIds: readonly string[];
+	/** Whether the tab is the last one of its workspace; herdr then closes the workspace too. */
+	readonly lastTab: boolean;
+};
+
+/**
+ * What closing the tab of `pane` would close.
+ * Returns null when the workspace's tab list and pane list disagree (see `workspaceTabs`), because
+ * the pane list and the tab count cannot be trusted then.
+ * `pane` must come from `resolveFocusedPane` on the same snapshot.
+ */
+export function tabClose(snapshot: Snapshot, pane: FocusedPane): TabClose | null {
+	const tabs = workspaceTabs(snapshot, pane.workspaceId);
+	const paneIds = tabs?.get(pane.tabId);
+	if (tabs === null || paneIds === undefined) {
+		return null;
+	}
+	return { paneIds, lastTab: tabs.size === 1 };
+}
+
+/**
+ * The tabs of `workspaceId` with the IDs of their panes, both in snapshot order.
+ * Returns null when the two lists disagree: a tab listed twice, a tab with no panes, a pane of a
+ * tab that is not listed, or a pane listed twice.
+ */
+function workspaceTabs(snapshot: Snapshot, workspaceId: string): ReadonlyMap<string, readonly string[]> | null {
+	const tabs = new Map<string, string[]>();
+	for (const tab of snapshot.tabs) {
+		if (tab.workspaceId !== workspaceId) {
+			continue;
+		}
+		if (tabs.has(tab.tabId)) {
+			return null;
+		}
+		tabs.set(tab.tabId, []);
+	}
+	const seen = new Set<string>();
+	for (const pane of snapshot.panes) {
+		if (pane.workspaceId !== workspaceId) {
+			continue;
+		}
+		const paneIds = tabs.get(pane.tabId);
+		if (paneIds === undefined || seen.has(pane.paneId)) {
+			return null;
+		}
+		seen.add(pane.paneId);
+		paneIds.push(pane.paneId);
+	}
+	return [...tabs.values()].some((paneIds) => paneIds.length === 0) ? null : tabs;
 }
 
 /** The item next to `current` in a cyclic list, or null when `current` is the only item. */

@@ -5,6 +5,7 @@ import { PaneNext } from "./actions/pane-next.ts";
 import { PanePrevious } from "./actions/pane-previous.ts";
 import { SplitDown } from "./actions/split-down.ts";
 import { SplitRight } from "./actions/split-right.ts";
+import { TabClose } from "./actions/tab-close.ts";
 import { TabCreate } from "./actions/tab-create.ts";
 import { TabNext } from "./actions/tab-next.ts";
 import { TabPrevious } from "./actions/tab-previous.ts";
@@ -30,5 +31,6 @@ streamDeck.actions.registerAction(new TabNext(runner));
 streamDeck.actions.registerAction(new PanePrevious(runner));
 streamDeck.actions.registerAction(new PaneNext(runner));
 streamDeck.actions.registerAction(new PaneClose(runner));
+streamDeck.actions.registerAction(new TabClose(runner));
 
 streamDeck.connect();
