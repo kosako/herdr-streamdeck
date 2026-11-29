@@ -5,6 +5,7 @@ import { HerdrClient, type HerdrTarget } from "../src/herdr/client.ts";
 import type { RunResult, Runner } from "../src/herdr/runner.ts";
 import type { FocusedPane } from "../src/herdr/snapshot.ts";
 import { OperationRunner } from "../src/operation.ts";
+import { unusedSocket } from "./fakes.ts";
 
 const settings = { herdrPath: "/opt/homebrew/bin/herdr", socketPath: "/tmp/sd-test/herdr.sock" };
 const loadSettings = async (): Promise<unknown> => settings;
@@ -42,7 +43,7 @@ function runnerWith(run: Runner): { runner: OperationRunner; targets: HerdrTarge
 	const targets: HerdrTarget[] = [];
 	const runner = new OperationRunner((target) => {
 		targets.push(target);
-		return new HerdrClient(target, run);
+		return new HerdrClient(target, run, unusedSocket);
 	});
 	return { runner, targets };
 }

@@ -27,8 +27,11 @@
 - herdr は `src/herdr/runner.ts` の runner で、shell を通さずに起動する。子の環境変数は渡したものだけにする。
 - 接続先は、設定した socket の 1 つの server だけ。`HERDR_SOCKET_PATH` で明示し、別の session や socket に切り替えない。
   server の起動や再起動もしない。
+- CLI で ID を指定できない操作 (今はペインのフォーカスだけ) は、`src/herdr/socket.ts` で同じ socket の API を直接呼ぶ。
+  1 回の接続で 1 つの request を送り、応答の 1 行を読んで閉じる。timeout と応答の大きさの上限を持ち、失敗しても再実行しない。
+  使う method は `pane.focus` だけにする。公式の docs の method の一覧に無いので、herdr を上げたら応答の形を確かめ直す。
 - 操作の対象は snapshot の focused の ID から決め、ID を明示して渡す。`--current` は使わない。
-  ID が欠けたり、ペインの一覧と食い違ったりしたら、何も操作しない。
+  ID が欠けたり、ペインやタブの一覧と食い違ったりしたら、何も操作しない。
 - 変更系の command の結果が分からないとき (timeout など) は、再実行しない。
 - 開発中の確認は、使い捨ての名前付き session で行う。利用者が普段使う session に変更系の command を送らない。
 
