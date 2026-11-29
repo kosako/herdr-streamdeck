@@ -197,6 +197,18 @@ export class HerdrClient {
 		}
 	}
 
+	/**
+	 * Closes `tabId` with all of its panes. herdr asks for no confirmation, and closing the last tab of a
+	 * workspace closes the workspace; callers decide beforehand whether that is acceptable.
+	 */
+	async closeTab(tabId: string): Promise<void> {
+		const result = await this.#invoke(["tab", "close", tabId], { mutating: true });
+		// herdr 0.9.5 answers { type: "ok" } and nothing else.
+		if (!isRecord(result) || result.type !== "ok") {
+			throw new HerdrError("invalid-response", "unexpected tab close result shape", { outcomeUnknown: true });
+		}
+	}
+
 	/** Toggles zoom of `paneId`. Returns whether the pane is zoomed afterwards. */
 	async toggleZoom(paneId: string): Promise<boolean> {
 		const result = await this.#invoke(["pane", "zoom", paneId, "--toggle"], { mutating: true });

@@ -7,6 +7,7 @@ import {
 	closeRemovesWorkspace,
 	parseSnapshot,
 	resolveFocusedPane,
+	tabClose,
 	type Snapshot,
 } from "../../src/herdr/snapshot.ts";
 
@@ -323,6 +324,38 @@ describe("closeRemovesWorkspace", () => {
 			[["w1:p1", "w1:t1", "w1"]],
 		);
 		assert.equal(closeRemovesWorkspace(listedTwice, pane), null);
+		const paneListedTwice = snapshot([["w1:t1", "w1"]], [
+			["w1:p1", "w1:t1", "w1"],
+			["w1:p2", "w1:t1", "w1"],
+			["w1:p2", "w1:t1", "w1"],
+		]);
+		assert.equal(closeRemovesWorkspace(paneListedTwice, pane), null);
+	});
+
+	it("is null when an ID of the workspace is listed again under another workspace", () => {
+		const paneElsewhere = snapshot(
+			[
+				["w1:t1", "w1"],
+				["w2:t1", "w2"],
+			],
+			[
+				["w1:p1", "w1:t1", "w1"],
+				["w1:p2", "w1:t1", "w1"],
+				["w1:p2", "w2:t1", "w2"],
+			],
+		);
+		assert.equal(closeRemovesWorkspace(paneElsewhere, pane), null);
+		const tabElsewhere = snapshot(
+			[
+				["w1:t1", "w1"],
+				["w1:t1", "w2"],
+			],
+			[
+				["w1:p1", "w1:t1", "w1"],
+				["w1:p2", "w1:t1", "w1"],
+			],
+		);
+		assert.equal(closeRemovesWorkspace(tabElsewhere, pane), null);
 	});
 
 	it("is false for the last pane of a tab when the workspace has another tab", () => {
@@ -337,5 +370,86 @@ describe("closeRemovesWorkspace", () => {
 			],
 		);
 		assert.equal(closeRemovesWorkspace(twoTabs, pane), false);
+	});
+});
+
+describe("tabClose", () => {
+	const pane = { workspaceId: "w1", tabId: "w1:t1", paneId: "w1:p1" };
+	const snapshot = (tabs: [string, string][], panes: [string, string, string][]): Snapshot => ({
+		focusedWorkspaceId: "w1",
+		focusedTabId: "w1:t1",
+		focusedPaneId: "w1:p1",
+		tabs: tabs.map(([tabId, workspaceId]) => ({ tabId, workspaceId })),
+		panes: panes.map(([paneId, tabId, workspaceId]) => ({ paneId, tabId, workspaceId })),
+	});
+
+	it("lists the panes of the focused tab, in order, and only those", () => {
+		const twoTabs = snapshot(
+			[
+				["w1:t1", "w1"],
+				["w1:t2", "w1"],
+				["w2:t1", "w2"],
+			],
+			[
+				["w1:p3", "w1:t1", "w1"],
+				["w1:p2", "w1:t2", "w1"],
+				["w1:p1", "w1:t1", "w1"],
+				["w2:p1", "w2:t1", "w2"],
+			],
+		);
+		assert.deepEqual(tabClose(twoTabs, pane), { paneIds: ["w1:p3", "w1:p1"], lastTab: false });
+	});
+
+	it("marks the last tab of a workspace, whatever other workspaces hold", () => {
+		const lastTab = snapshot(
+			[
+				["w1:t1", "w1"],
+				["w2:t1", "w2"],
+			],
+			[
+				["w1:p1", "w1:t1", "w1"],
+				["w1:p2", "w1:t1", "w1"],
+				["w2:p1", "w2:t1", "w2"],
+			],
+		);
+		assert.deepEqual(tabClose(lastTab, pane), { paneIds: ["w1:p1", "w1:p2"], lastTab: true });
+	});
+
+	it("is null when the workspace's tab list and pane list disagree", () => {
+		const tabWithoutPanes = snapshot(
+			[
+				["w1:t1", "w1"],
+				["w1:t2", "w1"],
+			],
+			[["w1:p1", "w1:t1", "w1"]],
+		);
+		assert.equal(tabClose(tabWithoutPanes, pane), null);
+		const paneListedTwice = snapshot(
+			[
+				["w1:t1", "w1"],
+				["w1:t2", "w1"],
+			],
+			[
+				["w1:p1", "w1:t1", "w1"],
+				["w1:p2", "w1:t2", "w1"],
+				["w1:p2", "w1:t2", "w1"],
+			],
+		);
+		assert.equal(tabClose(paneListedTwice, pane), null);
+		// A pane of the tab that is also listed under another workspace: which one would close is unclear.
+		const paneElsewhere = snapshot(
+			[
+				["w1:t1", "w1"],
+				["w1:t2", "w1"],
+				["w2:t1", "w2"],
+			],
+			[
+				["w1:p1", "w1:t1", "w1"],
+				["w1:p2", "w1:t1", "w1"],
+				["w1:p3", "w1:t2", "w1"],
+				["w1:p2", "w2:t1", "w2"],
+			],
+		);
+		assert.equal(tabClose(paneElsewhere, pane), null);
 	});
 });
