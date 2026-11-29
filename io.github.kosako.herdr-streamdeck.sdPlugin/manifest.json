@@ -70,6 +70,40 @@
 					"ShowTitle": false
 				}
 			]
+		},
+		{
+			"Name": "Previous Tab",
+			"UUID": "io.github.kosako.herdr-streamdeck.tab.previous",
+			"Icon": "imgs/actions/tab-previous/icon",
+			"Tooltip": "Focuses the previous tab of the focused herdr workspace.",
+			"PropertyInspectorPath": "ui/settings.html",
+			"Controllers": [
+				"Keypad"
+			],
+			"SupportedInMultiActions": false,
+			"States": [
+				{
+					"Image": "imgs/actions/tab-previous/key",
+					"ShowTitle": false
+				}
+			]
+		},
+		{
+			"Name": "Next Tab",
+			"UUID": "io.github.kosako.herdr-streamdeck.tab.next",
+			"Icon": "imgs/actions/tab-next/icon",
+			"Tooltip": "Focuses the next tab of the focused herdr workspace.",
+			"PropertyInspectorPath": "ui/settings.html",
+			"Controllers": [
+				"Keypad"
+			],
+			"SupportedInMultiActions": false,
+			"States": [
+				{
+					"Image": "imgs/actions/tab-next/key",
+					"ShowTitle": false
+				}
+			]
 		}
 	],
 	"Category": "herdr",

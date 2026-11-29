@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { parseSnapshot, resolveFocusedPane, type Snapshot } from "../../src/herdr/snapshot.ts";
+import { adjacentTab, parseSnapshot, resolveFocusedPane, type Snapshot } from "../../src/herdr/snapshot.ts";
 
 function snapshotResult(overrides: Record<string, unknown>): unknown {
 	return {
@@ -15,7 +15,10 @@ function snapshotResult(overrides: Record<string, unknown>): unknown {
 				{ pane_id: "w1:p3", tab_id: "w1:t2", workspace_id: "w1", agent_status: "unknown" },
 			],
 			workspaces: [],
-			tabs: [],
+			tabs: [
+				{ tab_id: "w1:t1", workspace_id: "w1", number: 1, label: "1", focused: false },
+				{ tab_id: "w1:t2", workspace_id: "w1", number: 2, label: "2", focused: true },
+			],
 			layouts: [],
 			agents: [],
 			version: "0.9.5",
@@ -26,11 +29,15 @@ function snapshotResult(overrides: Record<string, unknown>): unknown {
 }
 
 describe("parseSnapshot", () => {
-	it("reads the focused IDs and the panes", () => {
+	it("reads the focused IDs, the tabs and the panes", () => {
 		assert.deepEqual(parseSnapshot(snapshotResult({})), {
 			focusedWorkspaceId: "w1",
 			focusedTabId: "w1:t2",
 			focusedPaneId: "w1:p3",
+			tabs: [
+				{ tabId: "w1:t1", workspaceId: "w1" },
+				{ tabId: "w1:t2", workspaceId: "w1" },
+			],
 			panes: [
 				{ paneId: "w1:p1", tabId: "w1:t1", workspaceId: "w1" },
 				{ paneId: "w1:p3", tabId: "w1:t2", workspaceId: "w1" },
@@ -59,6 +66,27 @@ describe("parseSnapshot", () => {
 		assert.equal(parseSnapshot(snapshotResult({ focused_tab_id: "" })), null);
 	});
 
+	it("keeps the tabs in the order herdr lists them, not in ID order", () => {
+		const parsed = parseSnapshot(
+			snapshotResult({
+				tabs: [
+					{ tab_id: "w1:t2", workspace_id: "w1" },
+					{ tab_id: "w1:t1", workspace_id: "w1" },
+				],
+			}),
+		);
+		assert.deepEqual(
+			parsed?.tabs.map((tab) => tab.tabId),
+			["w1:t2", "w1:t1"],
+		);
+	});
+
+	it("rejects a missing or malformed tab list", () => {
+		assert.equal(parseSnapshot(snapshotResult({ tabs: undefined })), null);
+		assert.equal(parseSnapshot(snapshotResult({ tabs: [{ tab_id: "w1:t1" }] })), null);
+		assert.equal(parseSnapshot(snapshotResult({ tabs: [{ tab_id: "", workspace_id: "w1" }] })), null);
+	});
+
 	it("rejects a pane list with malformed entries", () => {
 		assert.equal(parseSnapshot(snapshotResult({ panes: "w1:p1" })), null);
 		assert.equal(parseSnapshot(snapshotResult({ panes: [{ pane_id: "w1:p1", tab_id: "w1:t1" }] })), null);
@@ -70,6 +98,10 @@ describe("resolveFocusedPane", () => {
 		focusedWorkspaceId: "w1",
 		focusedTabId: "w1:t2",
 		focusedPaneId: "w1:p3",
+		tabs: [
+			{ tabId: "w1:t1", workspaceId: "w1" },
+			{ tabId: "w1:t2", workspaceId: "w1" },
+		],
 		panes: [
 			{ paneId: "w1:p1", tabId: "w1:t1", workspaceId: "w1" },
 			{ paneId: "w1:p3", tabId: "w1:t2", workspaceId: "w1" },
@@ -108,5 +140,65 @@ describe("resolveFocusedPane", () => {
 			ok: false,
 			reason: "inconsistent",
 		});
+	});
+
+	it("refuses when the focused tab is not in the tab list", () => {
+		assert.deepEqual(resolveFocusedPane({ ...base, tabs: [{ tabId: "w1:t1", workspaceId: "w1" }] }), {
+			ok: false,
+			reason: "inconsistent",
+		});
+	});
+
+	it("refuses when the tab list puts the focused tab in another workspace", () => {
+		const tabs = [
+			{ tabId: "w1:t1", workspaceId: "w1" },
+			{ tabId: "w1:t2", workspaceId: "w2" },
+		];
+		assert.deepEqual(resolveFocusedPane({ ...base, tabs }), { ok: false, reason: "inconsistent" });
+	});
+
+	it("refuses when the tab list has the focused tab twice", () => {
+		const tabs = [...base.tabs, { tabId: "w1:t2", workspaceId: "w1" }];
+		assert.deepEqual(resolveFocusedPane({ ...base, tabs }), { ok: false, reason: "inconsistent" });
+	});
+});
+
+describe("adjacentTab", () => {
+	// Display order differs from creation order: t3 was moved between t1 and t2.
+	// Tabs of other workspaces come before and after, as herdr groups the list by workspace.
+	const snapshot: Snapshot = {
+		focusedWorkspaceId: "w2",
+		focusedTabId: "w2:t1",
+		focusedPaneId: "w2:p1",
+		tabs: [
+			{ tabId: "w1:t1", workspaceId: "w1" },
+			{ tabId: "w2:t1", workspaceId: "w2" },
+			{ tabId: "w2:t3", workspaceId: "w2" },
+			{ tabId: "w2:t2", workspaceId: "w2" },
+			{ tabId: "w3:t1", workspaceId: "w3" },
+		],
+		panes: [],
+	};
+	const on = (tabId: string) => ({ workspaceId: "w2", tabId, paneId: "w2:p1" });
+
+	it("steps through the workspace's tabs in display order", () => {
+		assert.equal(adjacentTab(snapshot, on("w2:t1"), "next"), "w2:t3");
+		assert.equal(adjacentTab(snapshot, on("w2:t3"), "next"), "w2:t2");
+		assert.equal(adjacentTab(snapshot, on("w2:t3"), "previous"), "w2:t1");
+	});
+
+	it("wraps around at both ends without leaving the workspace", () => {
+		assert.equal(adjacentTab(snapshot, on("w2:t2"), "next"), "w2:t1");
+		assert.equal(adjacentTab(snapshot, on("w2:t1"), "previous"), "w2:t2");
+	});
+
+	it("returns null when the workspace has a single tab", () => {
+		const single: Snapshot = { ...snapshot, tabs: [{ tabId: "w2:t1", workspaceId: "w2" }] };
+		assert.equal(adjacentTab(single, on("w2:t1"), "next"), null);
+		assert.equal(adjacentTab(single, on("w2:t1"), "previous"), null);
+	});
+
+	it("throws instead of guessing when the focused tab is not listed", () => {
+		assert.throws(() => adjacentTab(snapshot, on("w2:t9"), "next"));
 	});
 });

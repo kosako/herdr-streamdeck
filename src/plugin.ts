@@ -3,6 +3,8 @@ import streamDeck from "@elgato/streamdeck";
 import { SplitDown } from "./actions/split-down.ts";
 import { SplitRight } from "./actions/split-right.ts";
 import { TabCreate } from "./actions/tab-create.ts";
+import { TabNext } from "./actions/tab-next.ts";
+import { TabPrevious } from "./actions/tab-previous.ts";
 import { ZoomToggle } from "./actions/zoom-toggle.ts";
 import { HerdrClient } from "./herdr/client.ts";
 import { execFileRunner } from "./herdr/runner.ts";
@@ -19,5 +21,7 @@ streamDeck.actions.registerAction(new SplitRight(runner));
 streamDeck.actions.registerAction(new SplitDown(runner));
 streamDeck.actions.registerAction(new ZoomToggle(runner));
 streamDeck.actions.registerAction(new TabCreate(runner));
+streamDeck.actions.registerAction(new TabPrevious(runner));
+streamDeck.actions.registerAction(new TabNext(runner));
 
 streamDeck.connect();

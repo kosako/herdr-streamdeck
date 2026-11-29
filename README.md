@@ -3,7 +3,7 @@
 Stream Deck のボタンで、[herdr](https://herdr.dev) のターミナルの layout を操作する plugin です。
 ペインの分割、タブとペインのフォーカスの切り替え、zoom、終了を、それぞれ独立したアクションとして提供します。
 
-今は段階 2 (基本の操作) を作っている途中です。左右と上下の分割、zoom、新規タブのアクションが動きます。配布用の package はまだありません。
+今は段階 2 (基本の操作) を作っている途中です。左右と上下の分割、zoom、新規タブ、前後のタブへの移動のアクションが動きます。配布用の package はまだありません。
 
 ## 範囲
 
@@ -19,7 +19,8 @@ Stream Deck のボタンで、[herdr](https://herdr.dev) のターミナルの l
 | 上下に分割 (Split Down) | `io.github.kosako.herdr-streamdeck.pane.split-down` | 使える |
 | zoom の切り替え (Zoom Toggle) | `io.github.kosako.herdr-streamdeck.pane.zoom-toggle` | 使える |
 | タブを足す (New Tab) | `io.github.kosako.herdr-streamdeck.tab.create` | 使える |
-| 前後のタブにフォーカスを移す | `tab.previous` / `tab.next` (予定) | 未実装 |
+| 前のタブ (Previous Tab) | `io.github.kosako.herdr-streamdeck.tab.previous` | 使える |
+| 次のタブ (Next Tab) | `io.github.kosako.herdr-streamdeck.tab.next` | 使える |
 | 前後のペインにフォーカスを移す | `pane.previous` / `pane.next` (予定) | 未実装 |
 | タブを閉じる (長押しと保護の条件つき) | `tab.close` (予定) | 未実装 |
 | ペインを閉じる (長押しと保護の条件つき) | `pane.close` (予定) | 未実装 |
@@ -28,11 +29,13 @@ plugin の UUID は `io.github.kosako.herdr-streamdeck` です。プロファイ
 
 ## 動き
 
-- キーを押すたびに `herdr api snapshot` を読み、herdr の UI でフォーカス中のペインを、ID を明示して操作します。
+- キーを押すたびに `herdr api snapshot` を読み、herdr の UI でフォーカス中のペイン、タブ、workspace を ID で特定して操作します。
+  snapshot の中で、フォーカス中の ID がペインやタブの一覧と食い違うときは、何もしません。
 - 操作するのは、設定した socket の 1 つの herdr server だけです。別の session に切り替えたり、server を起動したりしません。
 - 操作の結果は、キーに緑のチェック (成功) か警告 (失敗) で出ます。失敗の理由は plugin の log に残ります。
 - 操作の途中で押したキーは捨てます。連打しても、ペインは押した回数より多くはできません。
-- 分割や zoom の command が失敗したり、時間内に終わらなかったりしたときは、再実行しません。
+- 前後のタブは、herdr のキー操作と同じ順 (タブの表示の順) で動き、端では反対の端に戻ります。タブが 1 つなら何もせず、成功として出します。
+- 分割、zoom、タブの作成と切り替えの command が失敗したり、時間内に終わらなかったりしたときは、再実行しません。
 
 ## 必要なもの
 
