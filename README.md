@@ -3,7 +3,7 @@
 Stream Deck のボタンで、[herdr](https://herdr.dev) のターミナルの layout を操作する plugin です。
 ペインの分割、タブとペインのフォーカスの切り替え、zoom、終了を、それぞれ独立したアクションとして提供します。
 
-段階 2 (基本の操作) まで終わっています。左右と上下の分割、zoom、新規タブ、前後のタブとペインへの移動、保護つきのペインとタブの close のアクションが動きます。配布用の package はまだありません。
+段階 2 (基本の操作) まで終わっています。左右と上下の分割、zoom、新規タブ、前後のタブとペインへの移動、保護つきのペインとタブの close のアクションが動きます。配布用の package は GitHub Releases に置きます (下の「入れ方」)。
 
 ## 範囲
 
@@ -62,6 +62,35 @@ plugin の UUID は `io.github.kosako.herdr-streamdeck` です。プロファイ
 - macOS、Stream Deck 7.1 以上
 - herdr 0.9.5 で確かめています。
 
+## 入れ方
+
+[Releases](https://github.com/kosako/herdr-streamdeck/releases) から、次の 2 つを同じ directory に取ります。
+
+- `io.github.kosako.herdr-streamdeck.streamDeckPlugin`: plugin の package
+- `io.github.kosako.herdr-streamdeck.streamDeckPlugin.sha256`: その SHA-256
+
+asset の名前に版は入りません。決まった版は `https://github.com/kosako/herdr-streamdeck/releases/download/v<版>/<asset の名前>`、
+最新の版は `https://github.com/kosako/herdr-streamdeck/releases/latest/download/<asset の名前>` で取れます。
+
+```sh
+shasum -a 256 -c io.github.kosako.herdr-streamdeck.streamDeckPlugin.sha256
+open io.github.kosako.herdr-streamdeck.streamDeckPlugin
+```
+
+SHA-256 が `OK` と出たら、package を開きます。Stream Deck の app が plugin を入れます。入れたら、下の「設定」の 2 つを入れます。
+新しい版に上げるときも、同じ手順で新しい package を開きます。
+
+開発中の plugin を `streamdeck link` で入れているときは、package を開く前に link を外します。link のまま開くと、
+Stream Deck が link の先 (repo の checkout) に書くおそれがあります。
+
+```sh
+npx streamdeck unlink io.github.kosako.herdr-streamdeck
+npx streamdeck list
+```
+
+`list` に `io.github.kosako.herdr-streamdeck` が出なくなったのを確かめてから、package を開きます。`unlink` に `-d` は付けません
+(link でない plugin まで消すため)。入れ替えた後は、設定の 2 つが残っているかを確かめます。
+
 ## 開発中の plugin を入れる
 
 ```sh
@@ -92,6 +121,8 @@ Stream Deck から起動した plugin は shell の `PATH` を持たないので
 - `npm test`: 単体 test (`node --test`。TypeScript を Node の型の除去で直接読む)
 - `npm run build`: plugin を `io.github.kosako.herdr-streamdeck.sdPlugin/bin/` に build する
 - `npm run validate`: Elgato の CLI で plugin を検証する
+- `python3 -I scripts/check-package.py <package>`: pack した package の中身を確かめる。pack は manifest を書き直すので、
+  手元では出力先を repo の外にし、後で manifest の末尾の改行を戻す (手順は `AGENTS.md` の「release」)
 - plugin のアイコン (PNG) は `assets/plugin-icon.svg` から作る: `sips -s format png -z 256 256 assets/plugin-icon.svg --out io.github.kosako.herdr-streamdeck.sdPlugin/imgs/plugin/marketplace.png` (512 の @2x も同じように作る)
 
 変更系の動きを試すときは、使い捨ての名前付き session (`herdr --session <名前>`) の socket を設定し、普段の session は使いません。
