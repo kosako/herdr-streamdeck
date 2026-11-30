@@ -96,6 +96,11 @@ describe("thirdPartyNotices", () => {
 		assert.throws(() => thirdPartyNotices([`${root}/ws/index.js`], fs), /ships no license file: ws/);
 	});
 
+	it("does not take a notice file for the license text", () => {
+		const fs = fakeFs({ [`${root}/ws/package.json`]: pkg("ws"), [`${root}/ws/NOTICE`]: "notice only" });
+		assert.throws(() => thirdPartyNotices([`${root}/ws/index.js`], fs), /ships no license file: ws/);
+	});
+
 	it("fails when a bundled package lacks its license field", () => {
 		const fs = fakeFs({ [`${root}/ws/package.json`]: JSON.stringify({ name: "ws", version: "1.0.0" }), [`${root}/ws/LICENSE`]: "x" });
 		assert.throws(() => thirdPartyNotices([`${root}/ws/index.js`], fs), /lacks its name, version or license field/);

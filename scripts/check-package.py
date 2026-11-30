@@ -4,8 +4,9 @@
 The package is a zip file. Rules:
 
 - Every entry sits under the plugin folder (io.github.kosako.herdr-streamdeck.sdPlugin/). No entry name is
-  absolute, holds "..", a backslash or a control character, or appears twice.
-- No entry is a symlink.
+  absolute or holds an empty, "." or ".." segment, a backslash or a control character.
+- No two entries land on the same file. Names are compared with case folded, as macOS does by default.
+- No entry is a symlink or encrypted.
 - The files the plugin needs are there: manifest.json, bin/plugin.js, bin/package.json, ui/settings.html, and
   the license files (bin/LICENSE, bin/THIRD_PARTY_NOTICES.txt).
 - No development file is there: logs, source maps (.map), .DS_Store.
@@ -15,13 +16,14 @@ The package is a zip file. Rules:
 Only entry names are printed, never the content of a file.
 
 usage: python3 -I scripts/check-package.py <package> [--version X.Y.Z]
-exit: 0 = ok / 1 = a rule failed / 2 = usage error or unreadable package
+exit: 0 = ok / 1 = a rule failed / 2 = usage error, or a package or entry that cannot be read
 """
 import json
 import re
 import stat
 import sys
 import zipfile
+import zlib
 
 UUID = "io.github.kosako.herdr-streamdeck"
 FOLDER = UUID + ".sdPlugin/"
@@ -47,7 +49,10 @@ def usage(message):
 def unsafe_name(name):
     if name.startswith("/") or "\\" in name or any(ord(c) < 0x20 or ord(c) == 0x7F for c in name):
         return True
-    return ".." in name.split("/")
+    # Only a directory entry may end with "/". An empty, "." or ".." segment would let two names land on the
+    # same file (bin/./plugin.js and bin/plugin.js), or outside the folder.
+    segments = (name[:-1] if name.endswith("/") else name).split("/")
+    return any(segment in ("", ".", "..") for segment in segments)
 
 
 def development_file(relative):
@@ -61,16 +66,21 @@ def check(archive, version):
     seen = set()
     for info in archive.infolist():
         name = info.filename
-        if name in seen:
+        # macOS folds case by default, so names that differ only in case land on the same file.
+        key = name.rstrip("/").casefold()
+        if key in seen:
             problems.append(f"entry appears twice: {name}")
-        seen.add(name)
+        seen.add(key)
         if unsafe_name(name) or not name.startswith(FOLDER):
-            problems.append(f"entry outside the plugin folder: {name!r}")
+            problems.append(f"entry with an unsafe name or outside the plugin folder: {name!r}")
             continue
         if stat.S_ISLNK(info.external_attr >> 16):
             problems.append(f"entry is a symlink: {name}")
         if development_file(name[len(FOLDER):]):
             problems.append(f"development file in the package: {name}")
+        if info.flag_bits & 0x1:
+            problems.append(f"entry is encrypted: {name}")
+            continue
         if not info.is_dir() and HOME_PATH.search(archive.read(info)):
             problems.append(f"home path in: {name}")
 
@@ -107,7 +117,9 @@ def main(argv):
     try:
         with zipfile.ZipFile(args[0]) as archive:
             problems = check(archive, version)
-    except (OSError, zipfile.BadZipFile) as error:
+    # zipfile raises RuntimeError for an encrypted entry, NotImplementedError for an unknown compression,
+    # and zlib.error or EOFError for broken data.
+    except (OSError, EOFError, RuntimeError, NotImplementedError, zlib.error, zipfile.BadZipFile, zipfile.LargeZipFile) as error:
         print(f"check-package: cannot read the package: {type(error).__name__}", file=sys.stderr)
         return 2
 

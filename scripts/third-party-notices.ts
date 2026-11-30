@@ -14,7 +14,10 @@ export type NoticeFs = {
 };
 
 const NODE_MODULES = "/node_modules/";
-const LICENSE_FILE = /^(licen[cs]e|copying|notice|copyrightnotice)(-[a-z0-9]+)?(\.(md|txt))?$/i;
+// A package must ship a license text (LICENSE, COPYING). Notice files (NOTICE, tslib's CopyrightNotice.txt) go
+// in as well, but do not stand in for the license text.
+const LICENSE_FILE = /^(licen[cs]e|copying)(-[a-z0-9]+)?(\.(md|txt))?$/i;
+const NOTICE_FILE = /^(notice|copyrightnotice)(-[a-z0-9]+)?(\.(md|txt))?$/i;
 const RULE = "=".repeat(72);
 const THIN_RULE = "-".repeat(72);
 
@@ -86,13 +89,12 @@ function noticeOf(dir: string, fs: NoticeFs): Notice {
 		throw new Error(`a bundled package lacks its name, version or license field: ${dir}`);
 	}
 
-	const files = fs
-		.listDir(dir)
-		.filter((file) => LICENSE_FILE.test(file))
-		.sort();
-	if (files.length === 0) {
+	const entries = fs.listDir(dir);
+	if (!entries.some((file) => LICENSE_FILE.test(file))) {
 		throw new Error(`a bundled package ships no license file: ${name}`);
 	}
+
+	const files = entries.filter((file) => LICENSE_FILE.test(file) || NOTICE_FILE.test(file)).sort();
 
 	return { name, version, license, texts: files.map((file) => ({ file, text: fs.readText(`${dir}/${file}`).trim() })) };
 }
