@@ -78,18 +78,25 @@ open io.github.kosako.herdr-streamdeck.streamDeckPlugin
 ```
 
 SHA-256 が `OK` と出たら、package を開きます。Stream Deck の app が plugin を入れます。入れたら、下の「設定」の 2 つを入れます。
-新しい版に上げるときも、同じ手順で新しい package を開きます。
+新しい版に上げるときも、同じ手順で新しい package を開きます (版を上げての入れ直しは、まだ確かめていません)。
 
-開発中の plugin を `streamdeck link` で入れているときは、package を開く前に link を外します。link のまま開くと、
+開発中の plugin を `streamdeck link` で入れているときは、次の順で package に入れ替えます。link のまま開くと、
 Stream Deck が link の先 (repo の checkout) に書くおそれがあります。
 
-```sh
-npx streamdeck unlink io.github.kosako.herdr-streamdeck
-npx streamdeck list
-```
+1. link を外し、`list` に `io.github.kosako.herdr-streamdeck` が出なくなったのを確かめます。`unlink` に `-d` は付けません
+   (link でない plugin まで消すため)。
 
-`list` に `io.github.kosako.herdr-streamdeck` が出なくなったのを確かめてから、package を開きます。`unlink` に `-d` は付けません
-(link でない plugin まで消すため)。入れ替えた後は、設定の 2 つが残っているかを確かめます。
+   ```sh
+   npx streamdeck unlink io.github.kosako.herdr-streamdeck
+   npx streamdeck list
+   ```
+
+2. Stream Deck の app を終了して、起動し直します。app は link を外した後も、起動したときに読み込んだ plugin を持っています。
+   このまま package を開くと、「もう入っている」と見なして入れません (app の log に `AlreadyInstalled` と出る)。
+3. package を開きます。
+
+link を外してから package が入るまで、herdr のキーは「プラグインが見つかりません」の表示になります。入れ替えの後も、
+設定の 2 つとプロファイルに置いたキーは残ります (v0.1.0 で確かめた)。
 
 ## 開発中の plugin を入れる
 
