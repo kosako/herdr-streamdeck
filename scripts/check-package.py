@@ -6,17 +6,18 @@ The package is a zip file. Rules:
 - Every entry sits under the plugin folder (io.github.kosako.herdr-streamdeck.sdPlugin/). No entry name is
   absolute or holds an empty, "." or ".." segment, a backslash or a control character.
 - No two entries land on the same file. Names are compared with case folded, as macOS does by default.
-- No entry is a symlink or encrypted.
+- No entry is a symlink.
 - The files the plugin needs are there: manifest.json, bin/plugin.js, bin/package.json, ui/settings.html, and
   the license files (bin/LICENSE, bin/THIRD_PARTY_NOTICES.txt).
-- No development file is there: logs, source maps (.map), .DS_Store.
+- No development file is there: logs, source maps (.map), .DS_Store. Names are compared with case folded.
 - The manifest names the plugin's UUID. With --version X.Y.Z, its Version must be X.Y.Z.0.
 - No entry holds an absolute path under a home directory (the rule of scripts/check-home-paths.py).
 
 Only entry names are printed, never the content of a file.
 
 usage: python3 -I scripts/check-package.py <package> [--version X.Y.Z]
-exit: 0 = ok / 1 = a rule failed / 2 = usage error, or a package or entry that cannot be read
+exit: 0 = ok / 1 = a rule failed / 2 = usage error, or a package or entry that cannot be read (an encrypted entry
+      counts as one)
 """
 import json
 import re
@@ -56,8 +57,8 @@ def unsafe_name(name):
 
 
 def development_file(relative):
-    parts = relative.rstrip("/").split("/")
-    return parts[0] == "logs" or parts[-1] == ".DS_Store" or parts[-1].endswith(".map")
+    parts = relative.rstrip("/").casefold().split("/")
+    return parts[0] == "logs" or parts[-1] == ".ds_store" or parts[-1].endswith(".map")
 
 
 def check(archive, version):
@@ -78,9 +79,6 @@ def check(archive, version):
             problems.append(f"entry is a symlink: {name}")
         if development_file(name[len(FOLDER):]):
             problems.append(f"development file in the package: {name}")
-        if info.flag_bits & 0x1:
-            problems.append(f"entry is encrypted: {name}")
-            continue
         if not info.is_dir() and HOME_PATH.search(archive.read(info)):
             problems.append(f"home path in: {name}")
 
@@ -116,6 +114,10 @@ def main(argv):
 
     try:
         with zipfile.ZipFile(args[0]) as archive:
+            # The check reads every entry, so an encrypted one cannot be read: say so before any rule runs.
+            if any(info.flag_bits & 0x1 for info in archive.infolist()):
+                print("check-package: cannot read the package: an entry is encrypted", file=sys.stderr)
+                return 2
             problems = check(archive, version)
     # zipfile raises RuntimeError for an encrypted entry, NotImplementedError for an unknown compression,
     # and zlib.error or EOFError for broken data.
