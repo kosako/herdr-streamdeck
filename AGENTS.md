@@ -54,6 +54,24 @@
     線の太さは 7 で、矢印、`+`、`×` は 9 にして端を丸める。面は印の色で、不透明度を 0.55 にする。
   - 一覧 (`icon.svg`、20×20): 背景は透明で、白 (`#FFFFFF`) の線 1.5。線の端と角を丸める。面は白で、不透明度を 0.45 にする。
   - 枠の形で対象を分ける。ペインは角を丸めた四角、タブはタブの付いた形、zoom は四隅の括弧。
+- build は `bin/` に、この repo の `LICENSE` と、bundle に入った第三者の package の license をまとめた
+  `THIRD_PARTY_NOTICES.txt` も書く (`scripts/third-party-notices.ts`)。bundle は minify で license の注記が消えるため。
+  license の field か file が無い package が bundle に入ると、build が止まる。
+
+## release
+
+- 配布は `.streamDeckPlugin` を GitHub Releases に置く。asset は package と、その SHA-256 の file (`.sha256`) の 2 つで、
+  名前に版を入れない (利用者が `releases/download/<tag>/` の決まった名前で取る)。
+- 版の正本は manifest の `Version` (`X.Y.Z.0`)。tag は `vX.Y.Z` にする。版を上げるときは、manifest を変える PR を出す。
+- 手順。tag の push と release の公開は、利用者に確かめてから行う。
+  1. 版を上げた PR を merge し、main の commit に tag `vX.Y.Z` を付けて push する。
+  2. `.github/workflows/release.yml` が、tag と manifest の版と main に入っていることを確かめ、CI と同じ検査、pack、
+     package の検査 (`scripts/check-package.py`)、SHA-256 を経て、draft の release を作る。
+  3. draft の asset を取り、SHA-256 と `python3 -I scripts/check-package.py <package> --version X.Y.Z` で確かめる。
+     Stream Deck に入れて動きを確かめてから、release を公開する。
+- 公開した版の tag と asset は付け替えない。直すときは版を上げる。
+- `streamdeck pack` は manifest を書き直す (末尾の改行が消える)。手元で試すときは、出力先を repo の外にし、
+  manifest の末尾の改行を戻す。
 
 ## 開発
 
@@ -70,10 +88,10 @@
 ## 検査
 
 - CI の job `check` が、default branch の必須の check になっている。tracked な JSON が読めること、tracked な file に
-  home の下の path が無いこと (`scripts/check-home-paths.py`)、型の検査、単体 test、plugin の build と Elgato の CLI の検証を
-  確かめる。
+  home の下の path が無いこと (`scripts/check-home-paths.py`)、型の検査、単体 test、plugin の build と Elgato の CLI の検証、
+  pack した package の中身 (`scripts/check-package.py`) を確かめる。
 - 検査を足すときも、この job に step を足し、job の名前は変えない (変えるなら `.github/repo-baseline.json` も同じ PR で直す)。
   paths で job を絞らない (必須の check が報告されない PR は merge できない)。
 - 手元では `npm run typecheck`、`npm test`、`npm run build`、`npm run validate`、`python3 -I scripts/check-home-paths.py` で
-  同じ検査を走らせられる。
+  同じ検査を走らせられる。package の検査は、上の「release」の注意のとおりに pack してから行う。
   node の版は `.node-version`。

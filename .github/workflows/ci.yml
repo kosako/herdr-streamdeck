@@ -56,3 +56,9 @@ jobs:
         run: npm run build
       - name: Validate plugin
         run: npm run validate
+      # 配る形 (.streamDeckPlugin) に固め、中身を確かめる。release の workflow と同じ step。
+      # pack は manifest を書き直す (末尾の改行が消える) ので、CI の checkout の上だけで行い、出力は repo の外に置く。
+      - name: Pack plugin
+        run: npx streamdeck pack --no-update-check -o "$RUNNER_TEMP/package" io.github.kosako.herdr-streamdeck.sdPlugin
+      - name: Check package
+        run: python3 -I scripts/check-package.py "$RUNNER_TEMP/package/io.github.kosako.herdr-streamdeck.streamDeckPlugin"

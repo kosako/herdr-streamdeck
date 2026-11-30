@@ -1,0 +1,100 @@
+name: Release
+
+# tag (vX.Y.Z) の push で、配布用の package を作り、draft の release に置く。
+# draft の asset を取って確かめてから、人が公開する (手順は AGENTS.md の「release」)。
+on:
+  push:
+    tags: ["v*"]
+
+# 既定では何の権限も渡さない。release を作る job だけに contents: write を付ける。
+permissions: {}
+
+# 同じ tag の run は重ねない。途中で止めると release が半端に残るので、走っている run は止めない。
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      # main に入ったかを確かめるため、履歴と branch をすべて取る。
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check tag, manifest version and main
+        # 版の正本は manifest の Version (X.Y.Z.0)。tag は vX.Y.Z で、main に入った commit に付いていること。
+        env:
+          TAG: ${{ github.ref_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::the tag must be vX.Y.Z"
+            exit 1
+          fi
+          version="${TAG#v}"
+          manifest_version=$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["Version"])' io.github.kosako.herdr-streamdeck.sdPlugin/manifest.json)
+          if [ "$manifest_version" != "$version.0" ]; then
+            echo "::error::manifest Version $manifest_version does not match the tag $TAG"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::the tagged commit is not on main"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      # ここから、CI の job check と同じ検査を、tag の commit で通し直す (main の CI の結果を待たずに tag を押しても止まるように)。
+      - name: JSON files parse
+        shell: bash
+        run: |
+          failed=0
+          while IFS= read -r -d '' file; do
+            # ./ を付けて、- で始まる名前を option と読ませない。
+            if ! python3 -m json.tool "./$file" > /dev/null; then
+              echo "::error file=$file::not valid JSON"
+              failed=1
+            fi
+          done < <(git ls-files -z -- '*.json')
+          exit "$failed"
+      - name: No home paths in tracked files
+        run: python3 -I scripts/check-home-paths.py
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: Install dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Type check
+        run: npm run typecheck
+      - name: Unit tests
+        run: npm test
+      - name: Build plugin
+        run: npm run build
+      - name: Validate plugin
+        run: npm run validate
+      - name: Pack plugin
+        run: npx streamdeck pack --no-update-check -o "$RUNNER_TEMP/package" io.github.kosako.herdr-streamdeck.sdPlugin
+      - name: Check package
+        run: python3 -I scripts/check-package.py "$RUNNER_TEMP/package/io.github.kosako.herdr-streamdeck.streamDeckPlugin" --version "$VERSION"
+      - name: Write checksum
+        working-directory: ${{ runner.temp }}/package
+        run: sha256sum io.github.kosako.herdr-streamdeck.streamDeckPlugin > io.github.kosako.herdr-streamdeck.streamDeckPlugin.sha256
+      # asset の名前に版を入れない。利用者は releases/download/<tag>/ の決まった名前で取る。
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        working-directory: ${{ runner.temp }}/package
+        run: >-
+          gh release create "$TAG"
+          --repo "$GITHUB_REPOSITORY"
+          --draft
+          --verify-tag
+          --title "$TAG"
+          --generate-notes
+          io.github.kosako.herdr-streamdeck.streamDeckPlugin
+          io.github.kosako.herdr-streamdeck.streamDeckPlugin.sha256
