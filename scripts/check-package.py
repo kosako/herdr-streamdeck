@@ -7,8 +7,8 @@ The package is a zip file. Rules:
   absolute or holds an empty, "." or ".." segment, a backslash or a control character.
 - No two entries land on the same file. Names are compared with case folded, as macOS does by default.
 - No entry is a symlink.
-- The files the plugin needs are there: manifest.json, bin/plugin.js, bin/package.json, ui/settings.html, and
-  the license files (bin/LICENSE, bin/THIRD_PARTY_NOTICES.txt).
+- The files the plugin needs are there: manifest.json, bin/plugin.js, bin/package.json,
+  ui/settings.html, ui/settings.js, and the license files (bin/LICENSE, bin/THIRD_PARTY_NOTICES.txt).
 - No development file is there: logs, source maps (.map), .DS_Store. Names are compared with case folded.
 - The manifest names the plugin's UUID. With --version X.Y.Z, its Version must be X.Y.Z.0.
 - No entry holds an absolute path under a home directory (the rule of scripts/check-home-paths.py).
@@ -35,6 +35,7 @@ REQUIRED = [
     "bin/LICENSE",
     "bin/THIRD_PARTY_NOTICES.txt",
     "ui/settings.html",
+    "ui/settings.js",
 ]
 VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 # Kept the same as scripts/check-home-paths.py (python3 -I cannot import a sibling script).

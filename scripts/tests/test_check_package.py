@@ -25,6 +25,7 @@ def valid_entries(uuid=UUID, version="1.2.3.0"):
         (FOLDER + "bin/LICENSE", b"license"),
         (FOLDER + "bin/THIRD_PARTY_NOTICES.txt", b"notices"),
         (FOLDER + "ui/settings.html", b"<html></html>"),
+        (FOLDER + "ui/settings.js", b"settings"),
     ]
 
 
@@ -64,10 +65,12 @@ class CheckPackageTests(unittest.TestCase):
         self.assertEqual(result.stderr, "")
 
     def test_missing_required_file(self):
-        entries = [entry for entry in valid_entries() if entry[0] != FOLDER + "bin/plugin.js"]
-        self.write_package(entries)
+        for missing in ("bin/plugin.js", "ui/settings.js"):
+            with self.subTest(missing=missing):
+                entries = [entry for entry in valid_entries() if entry[0] != FOLDER + missing]
+                self.write_package(entries)
 
-        self.assert_rejected(self.run_checker(), 1, "missing file: " + FOLDER + "bin/plugin.js")
+                self.assert_rejected(self.run_checker(), 1, "missing file: " + FOLDER + missing)
 
     def test_unsafe_entry_names(self):
         for name in ("/absolute.txt", FOLDER + "bin/../escape.txt", FOLDER + "bin\\escape.txt"):
