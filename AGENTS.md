@@ -42,11 +42,11 @@
 
 ## Stream Deck の plugin
 
-- plugin の folder は `io.github.kosako.herdr-streamdeck.sdPlugin/`。manifest、アイコン、設定画面 (`ui/settings.html`) を置く。
+- plugin の folder は `io.github.kosako.herdr-streamdeck.sdPlugin/`。manifest、アイコン、設定画面 (`ui/settings.html` と `ui/settings.js`) を置く。
   `bin/` と `logs/` は build と実行で作られ、git の対象にしない。
 - plugin の UUID (`io.github.kosako.herdr-streamdeck`) と各アクションの UUID は変えない。利用者のプロファイルが UUID で参照する。
 - 設定は global settings の `herdrPath` と `socketPath` (どちらも絶対 path)。既定値で補わない。
-- 設定画面は外部の script を読まない。Property Inspector の WebSocket の仕組みを直接使う。
+- 設定画面の script は `ui/settings.js` に置き、plugin の folder の外の script は読まない。Property Inspector の WebSocket の仕組みを直接使う。
 - アクションの class は薄くし、判断 (設定の検査、対象の決定、連打の抑止) は node の test で確かめられる module に置く。
   decorator を使う action の file は node の test から import しない (Node の型の除去は decorator を扱えない)。
 - アクションのアイコンは、`imgs/actions/<名前>/` の 2 つの SVG で、次の形と色にそろえる。新しいアクションも同じにする。
@@ -91,6 +91,7 @@
   home の下の path が無いこと (`scripts/check-home-paths.py`)、型の検査、単体 test、plugin の build と Elgato の CLI の検証、
   pack した package の中身 (`scripts/check-package.py`) を確かめる。`scripts/tests/` の Python の `unittest` で、
   home path の検査の検出と許可、および package の検査の正常系と拒否も確かめる。
+- `tests/settings-page.test.ts` は、設定画面の script を WebSocket と入力欄の fake で試す。
 - 検査を足すときも、この job に step を足し、job の名前は変えない (変えるなら `.github/repo-baseline.json` も同じ PR で直す)。
   paths で job を絞らない (必須の check が報告されない PR は merge できない)。
 - 手元では `npm run typecheck`、`npm test`、`npm run build`、`npm run validate`、`python3 -I scripts/check-home-paths.py` で
