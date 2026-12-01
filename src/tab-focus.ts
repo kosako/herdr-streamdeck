@@ -1,5 +1,5 @@
 import { adjacentTab, type Step } from "./herdr/snapshot.ts";
-import type { PaneOperation } from "./operation.ts";
+import { OperationRefused, type PaneOperation } from "./operation.ts";
 
 /**
  * Focuses the next or previous tab of the focused workspace, the same way herdr's own keys do.
@@ -8,6 +8,9 @@ import type { PaneOperation } from "./operation.ts";
 export function focusAdjacentTab(step: Step): PaneOperation {
 	return async (client, pane, snapshot) => {
 		const tabId = adjacentTab(snapshot, pane, step);
+		if (tabId === undefined) {
+			throw new OperationRefused("the snapshot's tab and pane lists disagree");
+		}
 		if (tabId !== null) {
 			await client.focusTab(tabId);
 		}

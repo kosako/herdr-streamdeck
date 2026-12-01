@@ -67,6 +67,18 @@ describe("focusAdjacentPane", () => {
 		assert.deepEqual(focused, []);
 	});
 
+	it("refuses a duplicate non-focused pane ID without contacting the socket", async () => {
+		const { runner, cliCalls, focused } = scripted(snapshotWithPanes(["w1:p1", "w1:p2", "w1:p2"]), focusedAnswer);
+		assert.deepEqual(await runner.run(loadSettings, focusAdjacentPane("next")), {
+			ok: false,
+			reason: "refused",
+			detail: "the snapshot's tab and pane lists disagree",
+			outcomeUnknown: false,
+		});
+		assert.deepEqual(cliCalls, [["api", "snapshot"]]);
+		assert.deepEqual(focused, []);
+	});
+
 	it("reports a timed-out pane focus as an unknown outcome and does not retry it", async () => {
 		const { runner, focused } = scripted(snapshotWithPanes(["w1:p1", "w1:p2"]), () => ({ kind: "timed-out" }));
 		const outcome = await runner.run(loadSettings, focusAdjacentPane("next"));

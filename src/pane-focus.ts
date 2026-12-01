@@ -1,5 +1,5 @@
 import { adjacentPane, type Step } from "./herdr/snapshot.ts";
-import type { PaneOperation } from "./operation.ts";
+import { OperationRefused, type PaneOperation } from "./operation.ts";
 
 /**
  * Focuses the next or previous pane of the focused tab, the same way herdr's own pane cycling does.
@@ -8,6 +8,9 @@ import type { PaneOperation } from "./operation.ts";
 export function focusAdjacentPane(step: Step): PaneOperation {
 	return async (client, pane, snapshot) => {
 		const paneId = adjacentPane(snapshot, pane, step);
+		if (paneId === undefined) {
+			throw new OperationRefused("the snapshot's tab and pane lists disagree");
+		}
 		if (paneId !== null) {
 			await client.focusPane(paneId);
 		}
