@@ -3,7 +3,8 @@
 Stream Deck のボタンで、[herdr](https://herdr.dev) のターミナルの layout を操作する plugin です。
 ペインの分割、タブとペインのフォーカスの切り替え、zoom、終了を、それぞれ独立したアクションとして提供します。
 
-段階 2 (基本の操作) まで終わっています。左右と上下の分割、zoom、新規タブ、前後のタブとペインへの移動、保護つきのペインとタブの close のアクションが動きます。配布用の package は GitHub Releases に置きます (下の「入れ方」)。
+10 個のアクションが使えます。左右と上下の分割、zoom、新規タブ、前後のタブとペインへの移動、
+保護つきのペインとタブの close に対応しています。v0.1.0 の package を GitHub Releases で公開しました (下の「入れ方」)。
 
 ## 範囲
 
@@ -134,6 +135,8 @@ Stream Deck から起動した plugin は shell の `PATH` を持たないので
 - `npm test`: 単体 test (`node --test`。TypeScript を Node の型の除去で直接読む)
 - `npm run build`: plugin を `io.github.kosako.herdr-streamdeck.sdPlugin/bin/` に build する
 - `npm run validate`: Elgato の CLI で plugin を検証する
+- `python3 -I scripts/check-home-paths.py`: tracked な file に home の下の path が無いことを確かめる
+- `python3 -I -B -m unittest discover -s scripts/tests -v`: home の path の検査と package の検査の script を test で確かめる
 - `python3 -I scripts/check-package.py <package>`: pack した package の中身を確かめる。pack は manifest を書き直すので、
   手元では出力先を repo の外にし、後で manifest の末尾の改行を戻す (手順は `AGENTS.md` の「release」)
 - plugin のアイコン (PNG) は `assets/plugin-icon.svg` から作る: `sips -s format png -z 256 256 assets/plugin-icon.svg --out io.github.kosako.herdr-streamdeck.sdPlugin/imgs/plugin/marketplace.png` (512 の @2x も同じように作る)
