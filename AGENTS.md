@@ -90,7 +90,7 @@
 - CI の job `check` が、default branch の必須の check になっている。tracked な JSON が読めること、tracked な file に
   home の下の path が無いこと (`scripts/check-home-paths.py`)、型の検査、単体 test、plugin の build と Elgato の CLI の検証、
   pack した package の中身 (`scripts/check-package.py`) を確かめる。`scripts/tests/` の Python の `unittest` で、
-  package の検査の正常系と拒否も確かめる。
+  home path の検査の検出と許可、および package の検査の正常系と拒否も確かめる。
 - 検査を足すときも、この job に step を足し、job の名前は変えない (変えるなら `.github/repo-baseline.json` も同じ PR で直す)。
   paths で job を絞らない (必須の check が報告されない PR は merge できない)。
 - 手元では `npm run typecheck`、`npm test`、`npm run build`、`npm run validate`、`python3 -I scripts/check-home-paths.py` で

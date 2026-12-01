@@ -4,6 +4,7 @@ import json
 import stat
 import struct
 import subprocess
+import sys
 import tempfile
 import unittest
 import zipfile
@@ -40,7 +41,7 @@ class CheckPackageTests(unittest.TestCase):
 
     def run_checker(self, *args):
         return subprocess.run(
-            ["python3", "-I", "scripts/check-package.py", str(self.package), *args],
+            [sys.executable, "-I", "scripts/check-package.py", str(self.package), *args],
             cwd=ROOT,
             capture_output=True,
             text=True,
