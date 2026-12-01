@@ -106,9 +106,10 @@ export type Step = "next" | "previous";
  * Chooses the tab that herdr's own next-tab and previous-tab keys would focus: the neighbour of the
  * focused tab in its workspace's tab order, wrapping around at either end.
  * Returns null when the workspace has only the focused tab, so there is nothing to do.
+ * Returns undefined when a tab ID is repeated in that workspace's list.
  * `pane` must come from `resolveFocusedPane` on the same snapshot.
  */
-export function adjacentTab(snapshot: Snapshot, pane: FocusedPane, step: Step): string | null {
+export function adjacentTab(snapshot: Snapshot, pane: FocusedPane, step: Step): string | null | undefined {
 	const tabIds = snapshot.tabs.filter((tab) => tab.workspaceId === pane.workspaceId).map((tab) => tab.tabId);
 	return neighbour(tabIds, pane.tabId, step);
 }
@@ -117,9 +118,10 @@ export function adjacentTab(snapshot: Snapshot, pane: FocusedPane, step: Step): 
  * Chooses the pane that herdr's own pane cycling would focus: the neighbour of the focused pane among
  * the panes of its tab, in snapshot order (a depth-first walk of the split tree), wrapping around.
  * Returns null when the tab has only the focused pane, so there is nothing to do.
+ * Returns undefined when a pane ID is repeated in that tab's list.
  * `pane` must come from `resolveFocusedPane` on the same snapshot.
  */
-export function adjacentPane(snapshot: Snapshot, pane: FocusedPane, step: Step): string | null {
+export function adjacentPane(snapshot: Snapshot, pane: FocusedPane, step: Step): string | null | undefined {
 	const paneIds = snapshot.panes
 		.filter((candidate) => candidate.tabId === pane.tabId && candidate.workspaceId === pane.workspaceId)
 		.map((candidate) => candidate.paneId);
@@ -196,12 +198,15 @@ function allUnique(ids: readonly string[]): boolean {
 	return new Set(ids).size === ids.length;
 }
 
-/** The item next to `current` in a cyclic list, or null when `current` is the only item. */
-function neighbour(ids: readonly string[], current: string, step: Step): string | null {
+/** The item next to `current` in a cyclic list, null for one item, or undefined for duplicates. */
+function neighbour(ids: readonly string[], current: string, step: Step): string | null | undefined {
 	const index = ids.indexOf(current);
 	if (index === -1) {
 		// resolveFocusedPane has already checked this; never guess a target if it is broken.
 		throw new Error("the focused item is not in its list");
+	}
+	if (!allUnique(ids)) {
+		return undefined;
 	}
 	if (ids.length === 1) {
 		return null;

@@ -216,6 +216,17 @@ describe("adjacentTab", () => {
 		assert.equal(adjacentTab(single, on("w2:t1"), "previous"), null);
 	});
 
+	it("reports a duplicate non-focused tab ID in the focused workspace for both steps", () => {
+		const duplicate: Snapshot = { ...snapshot, tabs: [...snapshot.tabs, { tabId: "w2:t3", workspaceId: "w2" }] };
+		assert.equal(adjacentTab(duplicate, on("w2:t1"), "next"), undefined);
+		assert.equal(adjacentTab(duplicate, on("w2:t1"), "previous"), undefined);
+	});
+
+	it("ignores duplicate tab IDs in another workspace", () => {
+		const duplicateElsewhere: Snapshot = { ...snapshot, tabs: [...snapshot.tabs, { tabId: "w1:t1", workspaceId: "w1" }] };
+		assert.equal(adjacentTab(duplicateElsewhere, on("w2:t1"), "next"), "w2:t3");
+	});
+
 	it("throws instead of guessing when the focused tab is not listed", () => {
 		assert.throws(() => adjacentTab(snapshot, on("w2:t9"), "next"));
 	});
@@ -261,6 +272,17 @@ describe("adjacentPane", () => {
 		const single: Snapshot = { ...snapshot, panes: [{ paneId: "w1:p1", tabId: "w1:t2", workspaceId: "w1" }] };
 		assert.equal(adjacentPane(single, on("w1:p1"), "next"), null);
 		assert.equal(adjacentPane(single, on("w1:p1"), "previous"), null);
+	});
+
+	it("reports a duplicate non-focused pane ID in the focused tab for both steps", () => {
+		const duplicate: Snapshot = { ...snapshot, panes: [...snapshot.panes, { paneId: "w1:p2", tabId: "w1:t2", workspaceId: "w1" }] };
+		assert.equal(adjacentPane(duplicate, on("w1:p1"), "next"), undefined);
+		assert.equal(adjacentPane(duplicate, on("w1:p1"), "previous"), undefined);
+	});
+
+	it("ignores duplicate pane IDs in another tab", () => {
+		const duplicateElsewhere: Snapshot = { ...snapshot, panes: [...snapshot.panes, { paneId: "w1:p9", tabId: "w1:t1", workspaceId: "w1" }] };
+		assert.equal(adjacentPane(duplicateElsewhere, on("w1:p1"), "next"), "w1:p2");
 	});
 
 	it("throws instead of guessing when the focused pane is not listed", () => {

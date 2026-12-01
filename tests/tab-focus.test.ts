@@ -65,6 +65,17 @@ describe("focusAdjacentTab", () => {
 		assert.deepEqual(calls, [["api", "snapshot"]]);
 	});
 
+	it("refuses a duplicate non-focused tab ID without calling herdr to focus", async () => {
+		const { runner, calls } = scripted([snapshotWithTabs(["w1:t1", "w1:t2", "w1:t2"])]);
+		assert.deepEqual(await runner.run(loadSettings, focusAdjacentTab("next")), {
+			ok: false,
+			reason: "refused",
+			detail: "the snapshot's tab and pane lists disagree",
+			outcomeUnknown: false,
+		});
+		assert.deepEqual(calls, [["api", "snapshot"]]);
+	});
+
 	it("reports a timed-out tab focus as an unknown outcome and does not retry it", async () => {
 		const { runner, calls } = scripted([snapshotWithTabs(["w1:t1", "w1:t2"]), { kind: "timed-out" }]);
 		const outcome = await runner.run(loadSettings, focusAdjacentTab("next"));
