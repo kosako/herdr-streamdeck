@@ -13,19 +13,19 @@
 		"validate": "streamdeck validate io.github.kosako.herdr-streamdeck.sdPlugin"
 	},
 	"devDependencies": {
-		"@elgato/cli": "1.10.5",
-		"@rollup/plugin-commonjs": "29.0.3",
-		"@rollup/plugin-node-resolve": "16.0.3",
-		"@rollup/plugin-terser": "1.0.2",
-		"@rollup/plugin-typescript": "12.3.1",
+		"@elgato/cli": "1.10.7",
+		"@rollup/plugin-commonjs": "29.1.1",
+		"@rollup/plugin-node-resolve": "16.1.0",
+		"@rollup/plugin-terser": "1.1.0",
+		"@rollup/plugin-typescript": "12.4.0",
 		"@tsconfig/node20": "^20.1.11",
-		"@types/node": "^24.10.0",
-		"rollup": "4.68.8",
+		"@types/node": "^24.19.5",
+		"rollup": "4.70.2",
 		"tslib": "2.9.1",
 		"typescript": "~5.9.3"
 	},
 	"dependencies": {
-		"@elgato/streamdeck": "3.0.6"
+		"@elgato/streamdeck": "3.0.8"
 	},
 	"overrides": {
 		"zod": "^4.6.6"
